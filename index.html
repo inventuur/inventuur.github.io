@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="et">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PC jupid</title>
+<meta name="claude:search" content="A text-only tracker for several PC builds, sold PCs and several lists of items someone else ordered for you. Each PC is a small box with CPU, GPU, motherboard, RAM, SSD, power supply, CPU cooler, case and fans, their prices and a total; a sold PC keeps its parts and adds a sale price and profit, summed at the top; each order list has rows that add themselves, prices entered with 24% VAT shown also without VAT, and a total owed without VAT. Add as many of each as needed, rename them, drag boxes to reorder them, switch between tabs. Brutalist black page with bone-white boxes and earthy dark green total bars. Opened as a file it keeps data in the browser; served as a website it asks for a GitHub token and stores data in a private repository, with export and import between the two.">
+<style>
+/* VOICE brutalist, raw, text only, compact
+   IDEA a wall of stamped ledger cards: hard boxes, thick rules, no rounding
+   PICTURE none by request; the grid of boxes is the page
+   COLOUR black #0b0b0a, bone #e9e6dc, earthy dark green #3c5a2e for totals and the add button, moss #7f9d62 for focus
+   TYPE Arial Black headings + Consolas mono everywhere else
+   LAYOUT title, tab bar with add button, then a grid of small boxes that wraps; phone: one column */
+:root{color-scheme:dark;--bg:#0b0b0a;--ink:#e9e6dc;--mut:#8c8a80;--line:#2d2c28;--acc:#3c5a2e;--acc2:#4a6d39;--moss:#7f9d62;--fbg:#141d10}
+*{box-sizing:border-box;min-width:0;border-radius:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:14px/1.4 Consolas,"Cascadia Mono","Courier New",monospace;overflow-x:clip}
+::selection{background:var(--acc);color:var(--ink)}
+.wrap{max-width:1500px;margin:0 auto;padding:clamp(18px,3vw,36px) max(3vw,12px)}
+h1{font:900 clamp(30px,4.5vw,44px)/.95 "Arial Black","Segoe UI Black",Impact,sans-serif;text-transform:uppercase;letter-spacing:-.03em;margin:0 0 18px}
+.bar{display:flex;flex-wrap:wrap;gap:6px;align-items:end;border-bottom:3px solid var(--ink)}
+.tab{font:900 13px/1 "Arial Black","Segoe UI Black",Impact,sans-serif;text-transform:uppercase;padding:12px 14px;border:2px solid var(--ink);border-bottom:0;background:none;color:var(--ink);cursor:pointer}
+.tab[aria-selected=true]{background:var(--ink);color:var(--bg)}
+.add{margin:0 0 6px auto;font:900 13px/1 "Arial Black","Segoe UI Black",Impact,sans-serif;text-transform:uppercase;padding:10px 14px;background:var(--acc);color:var(--ink);border:2px solid var(--ink);cursor:pointer}
+.add:hover{background:var(--acc2)}
+button:focus-visible{outline:2px solid var(--moss);outline-offset:2px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr));gap:14px;margin-top:16px;align-items:start}
+.grid[hidden]{display:none}
+.box{border:2px solid var(--ink);background:var(--bg)}
+[hidden]{display:none!important}
+.hd{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;border-bottom:2px solid var(--ink)}
+.grip{width:28px;padding:0;border:0;border-right:2px solid var(--ink);background:none;color:var(--mut);font:16px/1 Consolas,"Segoe UI Symbol",monospace;cursor:grab}
+.grip:hover{color:var(--bg);background:var(--ink)}
+.grip:active{cursor:grabbing}
+.grip{touch-action:none}
+body.dragnow{user-select:none;cursor:grabbing}
+.box.dragging{opacity:.3}
+.box.drop-before{box-shadow:-7px 0 0 var(--moss)}
+.box.drop-after{box-shadow:7px 0 0 var(--moss)}
+.mv{padding:0 10px;border:0;border-left:2px solid var(--ink);background:none;color:var(--ink);font:700 11px/1 Consolas,"Courier New",monospace;text-transform:uppercase;cursor:pointer}
+.mv:hover{background:var(--ink);color:var(--bg)}
+.box.done{opacity:.45;filter:grayscale(1)}
+.box.done:hover,.box.done:focus-within{opacity:.75}
+.box.done .mv{background:var(--ink);color:var(--bg)}
+.sumbar{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:8px;margin-top:16px;padding:10px 12px;border:2px solid var(--ink);font-size:12px;font-weight:700;text-transform:uppercase}
+.sumbar b{font:900 20px/1 "Arial Black","Segoe UI Black",Impact,sans-serif;white-space:nowrap;font-variant-numeric:tabular-nums}
+.total.cost{background:none}
+.part.sale{border-bottom:0;border-top:2px solid var(--ink)}
+.nm{font:900 15px/1.2 "Arial Black","Segoe UI Black",Impact,sans-serif;text-transform:uppercase;padding:7px 10px;min-height:36px}
+.x{min-width:36px;padding:0 10px;border:0;border-left:2px solid var(--ink);background:none;color:var(--ink);font:18px/1 Consolas,monospace;cursor:pointer}
+.x:hover{background:var(--ink);color:var(--bg)}
+.x.armed{background:var(--ink);color:var(--bg);font:700 12px/1 Consolas,monospace;text-transform:uppercase}
+input{font:inherit;color:var(--ink);background:transparent;border:2px solid transparent;padding:4px 6px;min-height:30px;width:100%}
+input:hover{border-color:var(--line)}
+input:focus{outline:none;border-color:var(--moss);background:var(--fbg)}
+input::placeholder{color:var(--mut);opacity:.55}
+.pr{text-align:right;font-variant-numeric:tabular-nums}
+.part{display:grid;grid-template-columns:5em minmax(0,1fr) 5em 24px;gap:2px;align-items:center;padding:1px 4px;border-bottom:1px solid var(--line)}
+.box[data-pc] .total{grid-template-columns:minmax(0,1fr) auto 24px}
+.rm{width:24px;height:30px;border:2px solid transparent;background:none;color:var(--mut);font:15px/1 Consolas,monospace;cursor:pointer;padding:0}
+.rm:hover{color:var(--bg);background:var(--ink)}
+.readd{display:flex;flex-wrap:wrap;gap:4px;padding:6px 8px;border-top:1px solid var(--line)}
+.ra{font:700 11px/1 Consolas,"Courier New",monospace;text-transform:uppercase;padding:6px 8px;border:1px dashed var(--mut);background:none;color:var(--mut);cursor:pointer}
+.ra:hover{color:var(--ink);border-color:var(--ink)}
+.part span{font-size:12px;color:var(--mut);text-transform:uppercase;padding-left:6px;white-space:nowrap}
+#g-boss{grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr))}
+.ord,.ohd{display:grid;grid-template-columns:minmax(0,1fr) 4.8em 5.4em 28px;gap:2px;align-items:center;padding:1px 4px;border-bottom:1px solid var(--line)}
+.ohd{padding:5px 4px;font-size:11px;color:var(--mut);text-transform:uppercase}
+.ohd span{text-align:right;padding-right:6px}
+.ohd span:first-child{text-align:left;padding-left:6px}
+.net{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;padding-right:6px}
+.del{width:28px;height:30px;border:2px solid transparent;background:none;color:var(--mut);font:16px/1 Consolas,monospace;cursor:pointer}
+.del:hover{color:var(--bg);background:var(--ink)}
+.ord.new:only-child .del{visibility:hidden}
+.rows>:last-child{border-bottom:0}
+.total{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px;align-items:baseline;padding:8px 4px 8px 10px;background:var(--acc);border-top:2px solid var(--ink);font-size:12px;font-weight:700;text-transform:uppercase}
+.total.o{grid-template-columns:minmax(0,1fr) auto 28px}
+.total i{font:900 18px/1 "Arial Black","Segoe UI Black",Impact,sans-serif;font-style:normal;white-space:nowrap;font-variant-numeric:tabular-nums;padding-right:6px}
+.empty{color:var(--mut);padding:24px 0}
+.note{font-size:12px;color:var(--mut);margin-top:20px}
+.lnk{background:none;border:0;padding:4px 2px;margin-left:10px;color:var(--mut);font:inherit;text-decoration:underline;cursor:pointer}
+.lnk:hover{color:var(--ink)}
+.login{position:fixed;inset:0;z-index:20;background:var(--bg);display:grid;place-items:center;padding:16px;overflow:auto}
+.login form{width:min(460px,100%);border:3px solid var(--ink)}
+.login h2{font:900 18px/1.2 "Arial Black","Segoe UI Black",Impact,sans-serif;text-transform:uppercase;margin:0;padding:12px 16px;border-bottom:3px solid var(--ink)}
+.login .f{padding:16px;display:grid;gap:12px}
+.login label{display:grid;gap:4px;font-size:12px;color:var(--mut);text-transform:uppercase}
+.login input{border-color:var(--line);min-height:40px}
+.login .chk{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--ink);text-transform:none}
+.login .chk input{width:18px;height:18px;min-height:0;accent-color:var(--acc)}
+.login .add{margin:0;width:100%;padding:14px}
+.login .add:disabled{opacity:.6;cursor:wait}
+.err{margin:0;color:#e0876a;font-size:13px;min-height:1em}
+.login details{font-size:13px;color:var(--mut)}
+.login summary{cursor:pointer;color:var(--ink)}
+.login ol{padding-left:18px;margin:8px 0 0}
+@media(max-width:480px){.add{margin:6px 0;width:100%}.bar{padding-bottom:0}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>PC jupid</h1>
+  <div class="bar" role="tablist">
+    <button class="tab" type="button" role="tab" id="t-pc" data-tab="pc">PC-d</button>
+    <button class="tab" type="button" role="tab" id="t-sold" data-tab="sold">Müüdud</button>
+    <button class="tab" type="button" role="tab" id="t-boss" data-tab="boss">Bossi tellimused</button>
+    <button class="add" type="button" id="add"></button>
+  </div>
+  <div class="sumbar" id="sumbar"><span>Müüdud arvutite kasum kokku</span><b id="profit"></b></div>
+  <div class="grid" id="g-pc" role="tabpanel" aria-labelledby="t-pc"></div>
+  <div class="grid" id="g-sold" role="tabpanel" aria-labelledby="t-sold"></div>
+  <div class="grid" id="g-boss" role="tabpanel" aria-labelledby="t-boss"></div>
+  <p class="note"><span id="note">Andmed salvestuvad automaatselt selles arvutis (selle brauseri mällu). Nime muutmiseks klõpsa kasti pealkirjal.</span><button class="lnk" id="exp" type="button">Ekspordi</button><button class="lnk" id="imp" type="button">Impordi</button><button class="lnk" id="out" type="button" hidden>Logi välja</button></p>
+</div>
+<div class="login" id="login" hidden>
+  <form id="lf" autocomplete="on">
+    <h2>PC jupid: logi sisse</h2>
+    <div class="f">
+      <label>GitHubi token<input id="lt" type="password" autocomplete="current-password" spellcheck="false"></label>
+      <label>Andmete repo<input id="lr" value="pc-jupid-data" spellcheck="false" autocomplete="off"></label>
+      <label class="chk"><input type="checkbox" id="lm" checked> Jäta meelde selles seadmes</label>
+      <button class="add" id="lb" type="submit">Logi sisse</button>
+      <p class="err" id="le" role="alert"></p>
+      <details><summary>Kust token saada?</summary><ol>
+        <li>GitHub → Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token.</li>
+        <li>Repository access: Only select repositories → vali andmete repo (pc-jupid-data).</li>
+        <li>Permissions → Repository permissions → Contents: Read and write.</li>
+        <li>Generate token, kopeeri see ja kleebi siia.</li>
+      </ol></details>
+    </div>
+  </form>
+</div>
+<script>
+{
+const KEY = 'pc-jupid';
+const PARTS = [['cpu','CPU'],['gpu','GPU'],['mobo','Emaplaat'],['ram','RAM'],['ssd','SSD'],['psu','PSU'],['cooler','Jahuti'],['case','Korpus'],['fans','Fännid']];
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const eur = n => new Intl.NumberFormat('et-EE', {style:'currency', currency:'EUR', minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2}).format(n);
+const num = v => { const n = parseFloat(String(v ?? '').replace(/[\s€]/g, '').replace(',', '.')); return isFinite(n) ? n : 0; };
+const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const newPc = n => ({id: newId(), name: 'PC' + n, parts: {}, prices: {}, sale: '', hidden: []});
+const normPc = p => ({id: p.id || newId(), name: String(p.name ?? ''), parts: p.parts || {}, prices: p.prices || {}, sale: p.sale == null ? '' : String(p.sale), hidden: Array.isArray(p.hidden) ? p.hidden : []});
+const newList = n => ({id: newId(), name: 'Tellimus ' + n, orders: []});
+const normOrders = a => (Array.isArray(a) ? a : []).map(o => ({id: o.id || newId(), item: String(o.item ?? ''), price: o.price == null ? '' : String(o.price)}));
+
+/* andmed: failina avatud -> brauseri mälu; veebilehena (http/https) -> GitHubi privaatne repo */
+const WEB = /^https?:$/.test(location.protocol);
+function norm(d) {
+  let x = null;
+  if (d && Array.isArray(d.pcs)) x = d;
+  else if (d && (d.parts || d.orders)) x = {pcs: [{id: newId(), name: 'PC1', parts: d.parts || {}, prices: d.prices || {}}], lists: [{id: newId(), name: 'Tellimus 1', orders: d.orders || []}], nPc: 2, nList: 2};
+  if (!x) x = {pcs: [newPc(1)], lists: [newList(1)], nPc: 2, nList: 2};
+  x.pcs = (x.pcs || []).map(normPc);
+  x.lists = (x.lists || []).map(l => ({id: l.id || newId(), name: String(l.name ?? ''), orders: normOrders(l.orders), closed: !!l.closed, done: !!l.done}));
+  x.sold = (x.sold || []).map(normPc);
+  x.nPc = x.nPc || x.pcs.length + 1; x.nList = x.nList || x.lists.length + 1;
+  x.tab = ['pc', 'sold', 'boss'].includes(x.tab) ? x.tab : 'pc';
+  return x;
+}
+let data = null, canSave = true, gh = null;
+try { const s = localStorage.getItem(KEY); data = norm(!WEB && s ? JSON.parse(s) : null); } catch (e) { canSave = false; data = norm(null); }
+const setNote = t => { $('note').textContent = t; };
+if (!canSave && !WEB) setNote('See brauser ei luba siin andmeid salvestada. Ava fail otse arvutist.');
+function saveLocal() { try { localStorage.setItem(WEB ? 'pcj-cache' : KEY, JSON.stringify(data)); } catch (e) {} }
+function save() { saveLocal(); if (WEB && gh) schedule(); }
+
+const pcTotal = p => PARTS.reduce((a, [k]) => a + (p.hidden.includes(k) ? 0 : num(p.prices[k])), 0);
+const KM = 0.24;
+const net = v => num(v) / (1 + KM);
+const eur2 = n => new Intl.NumberFormat('et-EE', {style:'currency', currency:'EUR', minimumFractionDigits: 2, maximumFractionDigits: 2}).format(n);
+const listTotal = l => l.orders.reduce((a, o) => a + net(o.price), 0);
+const getPc = id => data.pcs.find(p => p.id === id) || data.sold.find(p => p.id === id);
+const isSold = p => data.sold.includes(p);
+const getList = id => data.lists.find(l => l.id === id);
+const profit = p => num(p.sale) - pcTotal(p);
+const profitAll = () => data.sold.reduce((a, p) => a + (String(p.sale).trim() ? profit(p) : 0), 0);
+const showProfit = () => { $('profit').textContent = eur(profitAll()); };
+
+const head = (name, label, mv) => `<div class="hd"><button class="grip" type="button" title="Lohista, et liigutada (või nooleklahvid)" aria-label="Liiguta">⠿</button><input class="nm" value="${esc(name)}" aria-label="${label}" autocomplete="off">${mv ? `<button class="mv" type="button">${mv}</button>` : '<span></span>'}<button class="x" type="button" aria-label="Kustuta">×</button></div>`;
+const pcBox = (p, sold) => {
+  const shown = PARTS.filter(([k]) => !p.hidden.includes(k)), gone = PARTS.filter(([k]) => p.hidden.includes(k));
+  return `<div class="box" data-pc="${esc(p.id)}">${head(p.name, 'PC nimi', sold ? 'Tagasi' : 'Müüdud')}<div class="rows">${shown.map(([k, label]) =>
+  `<div class="part" data-part="${k}"><span>${label}</span><input data-k="${k}" value="${esc(p.parts[k] || '')}" placeholder="mudel" aria-label="${label}" autocomplete="off"><input class="pr" data-h="${k}" value="${esc(p.prices[k] || '')}" placeholder="€" aria-label="${label} hind" autocomplete="off" inputmode="decimal"><button class="rm" type="button" aria-label="Eemalda rida ${label}" title="Eemalda rida">×</button></div>`).join('')}</div>
+  ${gone.length ? `<div class="readd">${gone.map(([k, label]) => `<button class="ra" type="button" data-ra="${k}">+ ${label}</button>`).join('')}</div>` : ''}
+  <div class="total cost"><span>Kokku</span><i>${eur(pcTotal(p))}</i><span></span></div>
+  <div class="part sale"><span>Müügihind</span><span></span><input class="pr" data-s="1" value="${esc(p.sale)}" placeholder="€" aria-label="Müügihind" autocomplete="off" inputmode="decimal"><span></span></div>
+  <div class="total kp"><span>Kasum</span><i>${String(p.sale).trim() ? eur(profit(p)) : '–'}</i><span></span></div></div>`;
+};
+const ordRow = o => `<div class="ord${o ? '' : ' new'}" data-id="${o ? esc(o.id) : ''}"><input class="it" value="${o ? esc(o.item) : ''}" placeholder="Mis tellis" aria-label="Mis tellis" autocomplete="off"><input class="pr op" value="${o ? esc(o.price) : ''}" placeholder="€" aria-label="Hind käibemaksuga" autocomplete="off" inputmode="decimal"><span class="net">${o && o.price.trim() ? eur2(net(o.price)) : ''}</span><button class="del" type="button" aria-label="Kustuta rida" title="Kustuta rida">×</button></div>`;
+const listBox = l => `<div class="box${l.done ? ' done' : ''}" data-list="${esc(l.id)}">${head(l.name, 'Tellimuse nimi', l.done ? '✓ Kohal' : 'Kohal')}<div class="ohd"><span>Mis</span><span>KM-ga</span><span>KM-ta</span><span></span></div><div class="rows">${l.orders.map(ordRow).join('')}${l.closed && l.orders.length ? '' : ordRow(null)}</div>
+  <div class="total o"><span>Kokku KM-ta</span><i>${eur2(listTotal(l))}</i><span></span></div></div>`;
+
+function render() {
+  $('g-pc').innerHTML = data.pcs.length ? data.pcs.map(p => pcBox(p, false)).join('') : '<p class="empty">PC-sid pole. Vajuta „+ Lisa PC”.</p>';
+  $('g-sold').innerHTML = data.sold.length ? data.sold.map(p => pcBox(p, true)).join('') : '<p class="empty">Müüdud arvuteid pole. Vajuta PC kastil „Müüdud”.</p>';
+  $('g-boss').innerHTML = data.lists.length ? [...data.lists.filter(l => !l.done), ...data.lists.filter(l => l.done)].map(listBox).join('') :'<p class="empty">Tellimusi pole. Vajuta „+ Lisa tellimus”.</p>';
+  const tab = data.tab;
+  for (const t of ['pc', 'sold', 'boss']) { $('g-' + t).hidden = tab !== t; $('t-' + t).setAttribute('aria-selected', tab === t); }
+  $('add').hidden = tab === 'sold';
+  $('add').textContent = tab === 'pc' ? '+ Lisa PC' : '+ Lisa tellimus';
+  $('sumbar').hidden = tab === 'boss';
+  showProfit();
+}
+const setTotal = (box, n) => { box.querySelector('.total i').textContent = box.dataset.list ? eur2(n) : eur(n); };
+const ensureRow = (box, list) => { if (!list.orders.length && !box.querySelector('.ord.new')) { box.querySelector('.rows').insertAdjacentHTML('beforeend', ordRow(null)); list.closed = false; } };
+const setProfit = (box, p) => { const i = box.querySelector('.kp i'); if (i) i.textContent = String(p.sale).trim() ? eur(profit(p)) : '–'; showProfit(); };
+
+/* tabid ja lisamine */
+document.querySelector('.bar').addEventListener('click', e => {
+  const t = e.target.closest('[data-tab]');
+  if (t) { data.tab = t.dataset.tab; saveLocal(); render(); return; }
+  if (e.target.id !== 'add') return;
+  let id;
+  if (data.tab === 'pc') { const p = newPc(data.nPc++); data.pcs.push(p); id = `[data-pc="${p.id}"]`; }
+  else { const l = newList(data.nList++); data.lists.push(l); id = `[data-list="${l.id}"]`; }
+  save(); render();
+  const box = document.querySelector(id); box.scrollIntoView({block: 'nearest'});
+  const nm = box.querySelector('.nm'); nm.focus(); nm.select();
+});
+
+const grids = [$('g-pc'), $('g-sold'), $('g-boss')];
+for (const g of grids) {
+  g.addEventListener('input', e => {
+    const t = e.target, box = t.closest('.box'); if (!box) return;
+    const pc = getPc(box.dataset.pc), list = getList(box.dataset.list);
+    if (t.classList.contains('nm')) { (pc || list).name = t.value; save(); return; }
+    if (pc) {
+      if (t.dataset.k) pc.parts[t.dataset.k] = t.value;
+      if (t.dataset.h) { pc.prices[t.dataset.h] = t.value; setTotal(box, pcTotal(pc)); setProfit(box, pc); }
+      if (t.dataset.s) { pc.sale = t.value; setProfit(box, pc); }
+      save(); return;
+    }
+    if (list) {
+      const row = t.closest('.ord'); if (!row) return;
+      let o = list.orders.find(x => x.id === row.dataset.id);
+      if (!o) {
+        o = {id: newId(), item: '', price: ''}; list.orders.push(o);
+        row.dataset.id = o.id; row.classList.remove('new');
+        row.parentElement.insertAdjacentHTML('beforeend', ordRow(null)); list.closed = false;
+      } else if (!row.nextElementSibling) {
+        row.parentElement.insertAdjacentHTML('beforeend', ordRow(null)); list.closed = false;
+      }
+      if (t.classList.contains('it')) o.item = t.value;
+      else { o.price = t.value; row.querySelector('.net').textContent = o.price.trim() ? eur2(net(o.price)) : ''; }
+      setTotal(box, listTotal(list)); save();
+    }
+  });
+  g.addEventListener('keydown', e => {
+    if (e.key !== 'Enter') return;
+    const t = e.target; if (t.tagName !== 'INPUT') return;
+    e.preventDefault();
+    const box = t.closest('.box');
+    if (t.classList.contains('nm')) { const f = box.querySelector('.rows input'); if (f) f.focus(); return; }
+    const row = t.closest('.part, .ord'), ins = [...row.querySelectorAll('input')], i = ins.indexOf(t);
+    if (i < ins.length - 1) ins[i + 1].focus();
+    else {
+      const next = row.nextElementSibling, f = next && next.querySelector('input');
+      if (f) f.focus();
+      else if (row.classList.contains('ord')) {
+        const l = getList(box.dataset.list); if (l) { l.closed = false; save(); }
+        row.parentElement.insertAdjacentHTML('beforeend', ordRow(null));
+        row.parentElement.lastElementChild.querySelector('input').focus();
+      }
+    }
+  });
+  g.addEventListener('focusout', e => {
+    const t = e.target, box = t.closest('.box'); if (!box) return;
+    if (t.classList.contains('nm') && !t.value.trim()) {
+      const pc = getPc(box.dataset.pc), list = getList(box.dataset.list);
+      const fallback = pc ? 'PC' + ((isSold(pc) ? data.sold : data.pcs).indexOf(pc) + 1) : 'Tellimus ' + (data.lists.indexOf(list) + 1);
+      t.value = fallback; (pc || list).name = fallback; save();
+    }
+    const list = getList(box.dataset.list); if (!list) return;
+    setTimeout(() => {
+      for (const row of [...box.querySelectorAll('.ord:not(.new)')]) {
+        if (row.contains(document.activeElement)) continue;
+        const o = list.orders.find(x => x.id === row.dataset.id);
+        if (o && !o.item.trim() && !o.price.trim()) { list.orders = list.orders.filter(x => x !== o); row.remove(); }
+      }
+      ensureRow(box, list); setTotal(box, listTotal(list)); save();
+    }, 0);
+  });
+  g.addEventListener('click', e => {
+    const box = e.target.closest('.box'); if (!box) return;
+    const rm = e.target.closest('.rm');
+    if (rm) {
+      const p = getPc(box.dataset.pc), k = rm.closest('.part').dataset.part;
+      if (p && !p.hidden.includes(k)) p.hidden.push(k);
+      save(); render(); return;
+    }
+    const ra = e.target.closest('.ra');
+    if (ra) {
+      const p = getPc(box.dataset.pc), k = ra.dataset.ra; if (!p) return;
+      p.hidden = p.hidden.filter(x => x !== k);
+      save(); render();
+      const inp = document.querySelector(`[data-pc="${p.id}"] [data-k="${k}"]`); if (inp) inp.focus();
+      return;
+    }
+    const mv = e.target.closest('.mv');
+    if (mv) {
+      if (box.dataset.list) { const l = getList(box.dataset.list); if (l) { l.done = !l.done; save(); render(); } return; }
+      const p = getPc(box.dataset.pc); if (!p) return;
+      if (isSold(p)) { data.sold = data.sold.filter(x => x !== p); data.pcs.push(p); }
+      else { data.pcs = data.pcs.filter(x => x !== p); data.sold.push(p); }
+      save(); render(); return;
+    }
+    const x = e.target.closest('.x');
+    if (x) {
+      if (!x.classList.contains('armed')) {
+        x.classList.add('armed'); x.textContent = 'Kustuta?';
+        setTimeout(() => { if (x.isConnected) { x.classList.remove('armed'); x.textContent = '×'; } }, 3000);
+        return;
+      }
+      if (box.dataset.pc) { data.pcs = data.pcs.filter(p => p.id !== box.dataset.pc); data.sold = data.sold.filter(p => p.id !== box.dataset.pc); }
+      else data.lists = data.lists.filter(l => l.id !== box.dataset.list);
+      save(); render(); return;
+    }
+    const d = e.target.closest('.del');
+    if (d) {
+      const row = d.closest('.ord'), list = getList(box.dataset.list);
+      if (row.classList.contains('new')) {
+        if (list.orders.length) { row.remove(); list.closed = true; save(); }
+        return;
+      }
+      list.orders = list.orders.filter(o => o.id !== row.dataset.id);
+      row.remove(); ensureRow(box, list); setTotal(box, listTotal(list)); save();
+    }
+  });
+}
+
+/* kastide liigutamine: lohista haardest või nooleklahvid haardel */
+const idOf = box => box.dataset.list || box.dataset.pc;
+const arrOf = box => box.dataset.list ? data.lists : (isSold(getPc(box.dataset.pc)) ? data.sold : data.pcs);
+function moveItem(arr, id, targetId, after) {
+  const i = arr.findIndex(x => x.id === id); if (i < 0) return;
+  const [it] = arr.splice(i, 1);
+  const j = arr.findIndex(x => x.id === targetId);
+  if (j < 0) { arr.splice(i, 0, it); return; }
+  arr.splice(after ? j + 1 : j, 0, it);
+}
+let drag = null, target = null, after = false, moved = false, sx = 0, sy = 0;
+const clearMarks = () => document.querySelectorAll('.drop-before, .drop-after').forEach(b => b.classList.remove('drop-before', 'drop-after'));
+const endDrag = () => { if (drag) drag.classList.remove('dragging'); document.body.classList.remove('dragnow'); drag = null; target = null; moved = false; clearMarks(); };
+document.addEventListener('pointermove', e => {
+  if (!drag) return;
+  if (!moved && Math.hypot(e.clientX - sx, e.clientY - sy) < 5) return;
+  moved = true; drag.classList.add('dragging'); document.body.classList.add('dragnow');
+  if (e.clientY < 60) window.scrollBy(0, -16); else if (e.clientY > window.innerHeight - 60) window.scrollBy(0, 16);
+  const el = document.elementFromPoint(e.clientX, e.clientY), box = el && el.closest('.box');
+  if (!box || box === drag || box.parentElement !== drag.parentElement) { clearMarks(); target = null; return; }
+  const r = box.getBoundingClientRect(), a = e.clientX > r.left + r.width / 2;
+  if (target !== box || after !== a) { clearMarks(); box.classList.add(a ? 'drop-after' : 'drop-before'); }
+  target = box; after = a;
+});
+document.addEventListener('pointerup', () => {
+  if (!drag) return;
+  const d = drag, t = target, a = after, m = moved;
+  endDrag();
+  if (m && t) { moveItem(arrOf(d), idOf(d), idOf(t), a); save(); render(); }
+});
+document.addEventListener('pointercancel', endDrag);
+for (const g of grids) {
+  g.addEventListener('pointerdown', e => {
+    const gr = e.target.closest('.grip'); if (!gr || e.button !== 0) return;
+    e.preventDefault();
+    drag = gr.closest('.box'); sx = e.clientX; sy = e.clientY; moved = false; target = null;
+  });
+  g.addEventListener('keydown', e => {
+    const gr = e.target.closest('.grip'); if (!gr) return;
+    const back = e.key === 'ArrowLeft' || e.key === 'ArrowUp', fwd = e.key === 'ArrowRight' || e.key === 'ArrowDown';
+    if (!back && !fwd) return;
+    e.preventDefault();
+    const box = gr.closest('.box'), other = back ? box.previousElementSibling : box.nextElementSibling;
+    if (!other || !other.classList.contains('box')) return;
+    const id = idOf(box);
+    moveItem(arrOf(box), id, idOf(other), fwd); save(); render();
+    const again = document.querySelector(`[data-pc="${id}"] .grip, [data-list="${id}"] .grip`); if (again) again.focus();
+  });
+}
+
+/* eksport / import (andmete viimiseks failist veebi või vastupidi) */
+$('exp').addEventListener('click', async () => {
+  const json = JSON.stringify(data);
+  try { await navigator.clipboard.writeText(json); setNote('Andmed kopeeritud. Ava teine versioon ja vajuta seal „Impordi”.'); }
+  catch (e) { prompt('Kopeeri need andmed (Ctrl+C):', json); }
+});
+$('imp').addEventListener('click', () => {
+  const s = prompt('Kleebi siia „Ekspordi” abil kopeeritud andmed:'); if (!s) return;
+  let d; try { d = JSON.parse(s); } catch (e) { alert('Need andmed ei sobi.'); return; }
+  if (!d || typeof d !== 'object') { alert('Need andmed ei sobi.'); return; }
+  if (!confirm('Import asendab praegused andmed. Jätkan?')) return;
+  data = norm(d); save(); render(); if (!WEB) setNote('Andmed imporditud.');
+});
+
+/* GitHub: sisselogimine tokeniga, andmed privaatse repo failis inventuur.json */
+const CFG = 'pcj-gh', FILE = 'inventuur.json';
+let dirty = false, saving = false, saveTimer = 0;
+const enc = s => { const b = new TextEncoder().encode(s); let bin = ''; for (let i = 0; i < b.length; i += 0x8000) bin += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); return btoa(bin); };
+const dec = b => new TextDecoder().decode(Uint8Array.from(atob(String(b).replace(/\s/g, '')), c => c.charCodeAt(0)));
+const fpath = () => `/repos/${encodeURIComponent(gh.owner)}/${encodeURIComponent(gh.repo)}/contents/${FILE}`;
+async function api(path, opt = {}) {
+  const headers = {Authorization: 'Bearer ' + gh.token, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28'};
+  if (opt.body) headers['Content-Type'] = 'application/json';
+  try { return await fetch('https://api.github.com' + path, Object.assign({cache: 'no-store'}, opt, {headers})); }
+  catch (e) { throw new Error('GitHubiga ei saanud ühendust (kas internet töötab?).'); }
+}
+async function ghLoad() {
+  const r = await api(fpath());
+  if (r.status === 401) throw new Error('Token ei kehti (vale või aegunud).');
+  if (r.status === 404) {
+    const rr = await api(`/repos/${encodeURIComponent(gh.owner)}/${encodeURIComponent(gh.repo)}`);
+    if (!rr.ok) throw new Error(`Repot „${gh.owner}/${gh.repo}” ei leitud või tokenil pole sellele ligipääsu.`);
+    return {sha: null, data: null};
+  }
+  if (!r.ok) throw new Error('GitHub vastas veaga ' + r.status + '.');
+  const j = await r.json();
+  return {sha: j.sha, data: JSON.parse(dec(j.content))};
+}
+async function putFile(text) {
+  for (let i = 0; i < 2; i++) {
+    const body = {message: 'Inventuur ' + new Date().toLocaleString('et-EE'), content: enc(text)};
+    if (gh.sha) body.sha = gh.sha;
+    const r = await api(fpath(), {method: 'PUT', body: JSON.stringify(body)});
+    if (r.ok) { gh.sha = (await r.json()).content.sha; return; }
+    if (r.status === 401) throw new Error('token ei kehti');
+    if ((r.status === 409 || r.status === 422) && i === 0) { const c = await api(fpath()); gh.sha = c.ok ? (await c.json()).sha : null; continue; }
+    throw new Error('GitHub vastas ' + r.status);
+  }
+}
+function schedule() { dirty = true; setNote('Salvestan…'); clearTimeout(saveTimer); saveTimer = setTimeout(ghSave, 2000); }
+async function ghSave() {
+  saveTimer = 0;
+  if (!gh) return;
+  if (saving) { saveTimer = setTimeout(ghSave, 800); return; }
+  saving = true; dirty = false;
+  try { await putFile(JSON.stringify(data)); if (!dirty) setNote('Salvestatud GitHubi kell ' + new Date().toLocaleTimeString('et-EE', {hour: '2-digit', minute: '2-digit'}) + '.'); }
+  catch (e) { dirty = true; setNote('Salvestamine ebaõnnestus (' + e.message + '), proovin uuesti…'); clearTimeout(saveTimer); saveTimer = setTimeout(ghSave, 5000); }
+  saving = false;
+  if (dirty && !saveTimer) saveTimer = setTimeout(ghSave, 800);
+}
+async function connect(token, repo, remember) {
+  const parts = repo.split('/');
+  gh = {token, owner: parts.length > 1 ? parts[0] : null, repo: parts[parts.length - 1], sha: null};
+  try {
+    if (!gh.owner) {
+      const u = await api('/user');
+      if (u.status === 401) throw new Error('Token ei kehti (vale või aegunud).');
+      if (!u.ok) throw new Error('GitHub vastas veaga ' + u.status + '.');
+      gh.owner = (await u.json()).login;
+    }
+    const f = await ghLoad();
+    gh.sha = f.sha; data = norm(f.data); render();
+  } catch (e) { gh = null; throw e; }
+  try { localStorage.removeItem(CFG); sessionStorage.removeItem(CFG); (remember ? localStorage : sessionStorage).setItem(CFG, JSON.stringify({token, repo})); } catch (e) {}
+  $('login').hidden = true; $('out').hidden = false;
+  setNote(`Ühendatud: ${gh.owner}/${gh.repo}. Muudatused salvestuvad automaatselt GitHubi.`);
+}
+if (WEB) {
+  setNote('');
+  $('login').hidden = false;
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem(CFG) || sessionStorage.getItem(CFG) || 'null'); } catch (e) {}
+  if (saved && saved.token) { $('lt').value = saved.token; $('lr').value = saved.repo || 'pc-jupid-data'; $('lm').checked = !!localStorage.getItem(CFG); }
+  $('lf').addEventListener('submit', async e => {
+    e.preventDefault();
+    const token = $('lt').value.trim(), repo = $('lr').value.trim() || 'pc-jupid-data';
+    if (!token) { $('lt').focus(); return; }
+    $('le').textContent = ''; $('lb').disabled = true; $('lb').textContent = 'Ühendan…';
+    try { await connect(token, repo, $('lm').checked); }
+    catch (err) { $('le').textContent = err.message || 'Ühendamine ebaõnnestus.'; }
+    $('lb').disabled = false; $('lb').textContent = 'Logi sisse';
+  });
+  $('out').addEventListener('click', async () => {
+    if (dirty || saving) { clearTimeout(saveTimer); await ghSave(); }
+    try { localStorage.removeItem(CFG); sessionStorage.removeItem(CFG); localStorage.removeItem('pcj-cache'); } catch (e) {}
+    gh = null; data = norm(null); render();
+    $('lt').value = ''; $('le').textContent = ''; $('out').hidden = true; $('login').hidden = false; setNote('');
+  });
+  window.addEventListener('beforeunload', e => { if (dirty || saving) { e.preventDefault(); e.returnValue = ''; } });
+  document.addEventListener('visibilitychange', async () => {
+    if (document.hidden || !gh || dirty || saving) return;
+    try {
+      const f = await ghLoad();
+      if (f.sha && f.sha !== gh.sha && !dirty && !saving) { gh.sha = f.sha; data = norm(f.data); render(); setNote('Laadisin teises seadmes tehtud muudatused.'); }
+    } catch (e) {}
+  });
+  if (saved && saved.token) $('lf').requestSubmit();
+}
+
+render();
+}
+</script>
+</body>
+</html>
