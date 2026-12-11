@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PC jupid</title>
-<meta name="claude:search" content="A text-only tracker for several PC builds, sold PCs and several lists of items someone else ordered for you. Each PC is a small box with CPU, GPU, motherboard, RAM, SSD, power supply, CPU cooler, case and fans, their prices and a total; a sold PC keeps its parts and adds a sale price and profit, summed at the top; each order list has rows that add themselves, prices entered with 24% VAT shown also without VAT, and a total owed without VAT. Add as many of each as needed, rename them, drag boxes to reorder them, switch between tabs. Brutalist black page with bone-white boxes and earthy dark green total bars. Opened as a file it keeps data in the browser; served as a website it asks for a GitHub token and stores data in a private repository, with export and import between the two.">
+<meta name="claude:search" content="A text-only tracker for several PC builds, sold PCs and several lists of items someone else ordered for you. Each PC is a small box with CPU, GPU, motherboard, RAM, SSD, power supply, CPU cooler, case and fans, their prices and a total; a sold PC keeps its parts and adds a sale price and profit, summed at the top; each order list has rows that add themselves, prices entered with 24% VAT shown also without VAT, and a total owed without VAT. Add as many of each as needed, rename them, drag boxes to reorder them, switch between tabs. Brutalist black page with bone-white boxes and earthy dark green total bars. Opened as a file it keeps data in the browser; served as a website it has its own username and password accounts, and each user's data is stored privately in the cloud, with export and import between the two.">
 <style>
 /* VOICE brutalist, raw, text only, compact
    IDEA a wall of stamped ledger cards: hard boxes, thick rules, no rounding
@@ -95,6 +95,12 @@ input::placeholder{color:var(--mut);opacity:.55}
 .login details{font-size:13px;color:var(--mut)}
 .login summary{cursor:pointer;color:var(--ink)}
 .login ol{padding-left:18px;margin:8px 0 0}
+.ltabs{display:grid;grid-template-columns:1fr 1fr;border-bottom:3px solid var(--ink)}
+.ltab{font:900 14px/1 "Arial Black","Segoe UI Black",Impact,sans-serif;text-transform:uppercase;padding:15px 10px;background:none;color:var(--mut);border:0;cursor:pointer}
+.ltab+.ltab{border-left:3px solid var(--ink)}
+.ltab.on{background:var(--ink);color:var(--bg)}
+.ltab:focus-visible{outline:2px solid var(--moss);outline-offset:-4px}
+.lhint{margin:0;font-size:12px;color:var(--mut);line-height:1.5}
 @media(max-width:480px){.add{margin:6px 0;width:100%}.bar{padding-bottom:0}}
 </style>
 </head>
@@ -115,19 +121,18 @@ input::placeholder{color:var(--mut);opacity:.55}
 </div>
 <div class="login" id="login" hidden>
   <form id="lf" autocomplete="on">
-    <h2>PC jupid: logi sisse</h2>
+    <div class="ltabs" role="tablist">
+      <button type="button" class="ltab on" id="lt-in" role="tab">Logi sisse</button>
+      <button type="button" class="ltab" id="lt-up" role="tab">Loo konto</button>
+    </div>
     <div class="f">
-      <label>GitHubi token<input id="lt" type="password" autocomplete="current-password" spellcheck="false"></label>
-      <label>Andmete repo<input id="lr" value="pc-jupid-data" spellcheck="false" autocomplete="off"></label>
-      <label class="chk"><input type="checkbox" id="lm" checked> Jäta meelde selles seadmes</label>
+      <label>Kasutajanimi<input id="lu" autocomplete="username" spellcheck="false" autocapitalize="off"></label>
+      <label>Parool<input id="lp" type="password" autocomplete="current-password"></label>
+      <label id="lp2w" hidden>Parool uuesti<input id="lp2" type="password" autocomplete="new-password"></label>
+      <label class="chk"><input type="checkbox" id="lm" checked> Jäta mind meelde selles seadmes</label>
       <button class="add" id="lb" type="submit">Logi sisse</button>
       <p class="err" id="le" role="alert"></p>
-      <details><summary>Kust token saada?</summary><ol>
-        <li>GitHub → Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token.</li>
-        <li>Repository access: Only select repositories → vali andmete repo (pc-jupid-data).</li>
-        <li>Permissions → Repository permissions → Contents: Read and write.</li>
-        <li>Generate token, kopeeri see ja kleebi siia.</li>
-      </ol></details>
+      <p class="lhint">Sinu andmed on privaatsed, neid näed ainult sina. E-posti pole vaja. Parooli ei saa taastada, seega hoia see alles.</p>
     </div>
   </form>
 </div>
@@ -159,12 +164,12 @@ function norm(d) {
   x.tab = ['pc', 'sold', 'boss'].includes(x.tab) ? x.tab : 'pc';
   return x;
 }
-let data = null, canSave = true, gh = null;
+let data = null, canSave = true, user = null;
 try { const s = localStorage.getItem(KEY); data = norm(!WEB && s ? JSON.parse(s) : null); } catch (e) { canSave = false; data = norm(null); }
 const setNote = t => { $('note').textContent = t; };
 if (!canSave && !WEB) setNote('See brauser ei luba siin andmeid salvestada. Ava fail otse arvutist.');
-function saveLocal() { try { localStorage.setItem(WEB ? 'pcj-cache' : KEY, JSON.stringify(data)); } catch (e) {} }
-function save() { saveLocal(); if (WEB && gh) schedule(); }
+function saveLocal() { if (WEB) return; try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) {} }
+function save() { saveLocal(); if (WEB && user) schedule(); }
 
 const pcTotal = p => PARTS.reduce((a, [k]) => a + (p.hidden.includes(k) ? 0 : num(p.prices[k])), 0);
 const KM = 0.24;
@@ -394,99 +399,104 @@ $('imp').addEventListener('click', () => {
   data = norm(d); save(); render(); if (!WEB) setNote('Andmed imporditud.');
 });
 
-/* GitHub: sisselogimine tokeniga, andmed privaatse repo failis inventuur.json */
-const CFG = 'pcj-gh', FILE = 'inventuur.json';
-let dirty = false, saving = false, saveTimer = 0;
-const enc = s => { const b = new TextEncoder().encode(s); let bin = ''; for (let i = 0; i < b.length; i += 0x8000) bin += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); return btoa(bin); };
-const dec = b => new TextDecoder().decode(Uint8Array.from(atob(String(b).replace(/\s/g, '')), c => c.charCodeAt(0)));
-const fpath = () => `/repos/${encodeURIComponent(gh.owner)}/${encodeURIComponent(gh.repo)}/contents/${FILE}`;
-async function api(path, opt = {}) {
-  const headers = {Authorization: 'Bearer ' + gh.token, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28'};
-  if (opt.body) headers['Content-Type'] = 'application/json';
-  try { return await fetch('https://api.github.com' + path, Object.assign({cache: 'no-store'}, opt, {headers})); }
-  catch (e) { throw new Error('GitHubiga ei saanud ühendust (kas internet töötab?).'); }
+/* Firebase: kasutajanimi + parool; iga kasutaja andmed Firestore'is users/{uid} (reeglid lubavad ainult omanikule) */
+const FB = {apiKey: 'AIzaSyDHPRJOFUA282xKD4nANlHjtFoM1ADXxUI', authDomain: 'pc-jupid.firebaseapp.com', projectId: 'pc-jupid', storageBucket: 'pc-jupid.firebasestorage.app', messagingSenderId: '782853226364', appId: '1:782853226364:web:7582610dd17a0533b3eef9'};
+const FBV = '10.12.2', MAILDOM = '@kasutaja.pc-jupid.app';
+let auth = null, db = null, unsub = null, dirty = false, saving = false, saveTimer = 0, lastJson = null, mode = 'in', fbLoading = null;
+const loadScript = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => no(new Error('Serveriga ei saanud ühendust (kas internet töötab?).')); document.head.appendChild(s); });
+const validUser = u => /^[a-z0-9._-]{3,30}$/.test(u);
+const errText = e => ({
+  'auth/email-already-in-use': 'See kasutajanimi on juba võetud.',
+  'auth/invalid-credential': 'Vale kasutajanimi või parool.',
+  'auth/invalid-login-credentials': 'Vale kasutajanimi või parool.',
+  'auth/wrong-password': 'Vale kasutajanimi või parool.',
+  'auth/user-not-found': 'Vale kasutajanimi või parool.',
+  'auth/weak-password': 'Parool peab olema vähemalt 6 märki.',
+  'auth/too-many-requests': 'Liiga palju katseid. Proovi mõne minuti pärast uuesti.',
+  'auth/network-request-failed': 'Internetiühendus puudub.',
+  'permission-denied': 'Ligipääs keelatud.',
+  'unavailable': 'Server ei vasta (kas internet töötab?).'
+}[e && e.code] || (e && e.message) || 'Midagi läks valesti.');
+const docRef = () => db.collection('users').doc(user.uid);
+function initFirebase() {
+  if (!fbLoading) fbLoading = (async () => {
+    for (const p of ['app', 'auth', 'firestore']) await loadScript(`https://www.gstatic.com/firebasejs/${FBV}/firebase-${p}-compat.js`);
+    firebase.initializeApp(FB);
+    auth = firebase.auth(); db = firebase.firestore();
+    auth.onAuthStateChanged(onUser);
+  })().catch(e => { fbLoading = null; throw e; });
+  return fbLoading;
 }
-async function ghLoad() {
-  const r = await api(fpath());
-  if (r.status === 401) throw new Error('Token ei kehti (vale või aegunud).');
-  if (r.status === 404) {
-    const rr = await api(`/repos/${encodeURIComponent(gh.owner)}/${encodeURIComponent(gh.repo)}`);
-    if (!rr.ok) throw new Error(`Repot „${gh.owner}/${gh.repo}” ei leitud või tokenil pole sellele ligipääsu.`);
-    return {sha: null, data: null};
-  }
-  if (!r.ok) throw new Error('GitHub vastas veaga ' + r.status + '.');
-  const j = await r.json();
-  return {sha: j.sha, data: JSON.parse(dec(j.content))};
-}
-async function putFile(text) {
-  for (let i = 0; i < 2; i++) {
-    const body = {message: 'Inventuur ' + new Date().toLocaleString('et-EE'), content: enc(text)};
-    if (gh.sha) body.sha = gh.sha;
-    const r = await api(fpath(), {method: 'PUT', body: JSON.stringify(body)});
-    if (r.ok) { gh.sha = (await r.json()).content.sha; return; }
-    if (r.status === 401) throw new Error('token ei kehti');
-    if ((r.status === 409 || r.status === 422) && i === 0) { const c = await api(fpath()); gh.sha = c.ok ? (await c.json()).sha : null; continue; }
-    throw new Error('GitHub vastas ' + r.status);
-  }
-}
-function schedule() { dirty = true; setNote('Salvestan…'); clearTimeout(saveTimer); saveTimer = setTimeout(ghSave, 2000); }
-async function ghSave() {
+function schedule() { dirty = true; setNote('Salvestan…'); clearTimeout(saveTimer); saveTimer = setTimeout(cloudSave, 1500); }
+async function cloudSave() {
   saveTimer = 0;
-  if (!gh) return;
-  if (saving) { saveTimer = setTimeout(ghSave, 800); return; }
+  if (!user) return;
+  if (saving) { saveTimer = setTimeout(cloudSave, 800); return; }
   saving = true; dirty = false;
-  try { await putFile(JSON.stringify(data)); if (!dirty) setNote('Salvestatud GitHubi kell ' + new Date().toLocaleTimeString('et-EE', {hour: '2-digit', minute: '2-digit'}) + '.'); }
-  catch (e) { dirty = true; setNote('Salvestamine ebaõnnestus (' + e.message + '), proovin uuesti…'); clearTimeout(saveTimer); saveTimer = setTimeout(ghSave, 5000); }
-  saving = false;
-  if (dirty && !saveTimer) saveTimer = setTimeout(ghSave, 800);
-}
-async function connect(token, repo, remember) {
-  const parts = repo.split('/');
-  gh = {token, owner: parts.length > 1 ? parts[0] : null, repo: parts[parts.length - 1], sha: null};
+  const json = JSON.stringify(data);
   try {
-    if (!gh.owner) {
-      const u = await api('/user');
-      if (u.status === 401) throw new Error('Token ei kehti (vale või aegunud).');
-      if (!u.ok) throw new Error('GitHub vastas veaga ' + u.status + '.');
-      gh.owner = (await u.json()).login;
-    }
-    const f = await ghLoad();
-    gh.sha = f.sha; data = norm(f.data); render();
-  } catch (e) { gh = null; throw e; }
-  try { localStorage.removeItem(CFG); sessionStorage.removeItem(CFG); (remember ? localStorage : sessionStorage).setItem(CFG, JSON.stringify({token, repo})); } catch (e) {}
+    await docRef().set({json, updated: firebase.firestore.FieldValue.serverTimestamp()});
+    lastJson = json;
+    if (!dirty) setNote('Salvestatud kell ' + new Date().toLocaleTimeString('et-EE', {hour: '2-digit', minute: '2-digit'}) + '.');
+  } catch (e) { dirty = true; setNote('Salvestamine ebaõnnestus (' + errText(e) + '), proovin uuesti…'); clearTimeout(saveTimer); saveTimer = setTimeout(cloudSave, 5000); }
+  saving = false;
+  if (dirty && !saveTimer) saveTimer = setTimeout(cloudSave, 800);
+}
+function onUser(u) {
+  if (unsub) { unsub(); unsub = null; }
+  user = u || null; lastJson = null; dirty = false;
+  if (!user) { data = norm(null); render(); $('login').hidden = false; $('out').hidden = true; setNote(''); return; }
   $('login').hidden = true; $('out').hidden = false;
-  setNote(`Ühendatud: ${gh.owner}/${gh.repo}. Muudatused salvestuvad automaatselt GitHubi.`);
+  const name = (user.email || '').replace(MAILDOM, '');
+  setNote('Laadin…');
+  unsub = docRef().onSnapshot(snap => {
+    if (snap.metadata.hasPendingWrites || dirty || saving) return;
+    const json = snap.exists ? snap.get('json') : '';
+    if (json === lastJson) return;
+    const first = lastJson === null;
+    lastJson = json;
+    let d = null; try { d = json ? JSON.parse(json) : null; } catch (e) {}
+    data = norm(d); render();
+    setNote(first ? `Sisse logitud: ${name}. Muudatused salvestuvad automaatselt.` : 'Laadisin teises seadmes tehtud muudatused.');
+  }, e => setNote('Andmete laadimine ebaõnnestus: ' + errText(e)));
+}
+function setMode(m) {
+  mode = m;
+  $('lt-in').classList.toggle('on', m === 'in'); $('lt-up').classList.toggle('on', m === 'up');
+  $('lt-in').setAttribute('aria-selected', m === 'in'); $('lt-up').setAttribute('aria-selected', m === 'up');
+  $('lp2w').hidden = m !== 'up';
+  $('lp').autocomplete = m === 'up' ? 'new-password' : 'current-password';
+  $('lb').textContent = m === 'up' ? 'Loo konto' : 'Logi sisse';
+  $('le').textContent = '';
 }
 if (WEB) {
   setNote('');
   $('login').hidden = false;
-  let saved = null;
-  try { saved = JSON.parse(localStorage.getItem(CFG) || sessionStorage.getItem(CFG) || 'null'); } catch (e) {}
-  if (saved && saved.token) { $('lt').value = saved.token; $('lr').value = saved.repo || 'pc-jupid-data'; $('lm').checked = !!localStorage.getItem(CFG); }
+  $('lt-in').addEventListener('click', () => setMode('in'));
+  $('lt-up').addEventListener('click', () => setMode('up'));
   $('lf').addEventListener('submit', async e => {
     e.preventDefault();
-    const token = $('lt').value.trim(), repo = $('lr').value.trim() || 'pc-jupid-data';
-    if (!token) { $('lt').focus(); return; }
-    $('le').textContent = ''; $('lb').disabled = true; $('lb').textContent = 'Ühendan…';
-    try { await connect(token, repo, $('lm').checked); }
-    catch (err) { $('le').textContent = err.message || 'Ühendamine ebaõnnestus.'; }
-    $('lb').disabled = false; $('lb').textContent = 'Logi sisse';
+    const u = $('lu').value.trim().toLowerCase(), p = $('lp').value;
+    $('le').textContent = '';
+    if (!validUser(u)) { $('le').textContent = 'Kasutajanimi: 3–30 märki, ainult tähed a–z, numbrid ja . _ -'; return; }
+    if (p.length < 6) { $('le').textContent = 'Parool peab olema vähemalt 6 märki.'; return; }
+    if (mode === 'up' && p !== $('lp2').value) { $('le').textContent = 'Paroolid ei kattu.'; return; }
+    const label = $('lb').textContent; $('lb').disabled = true; $('lb').textContent = 'Oota…';
+    try {
+      await initFirebase();
+      await auth.setPersistence($('lm').checked ? firebase.auth.Auth.Persistence.LOCAL : firebase.auth.Auth.Persistence.SESSION);
+      if (mode === 'up') await auth.createUserWithEmailAndPassword(u + MAILDOM, p);
+      else await auth.signInWithEmailAndPassword(u + MAILDOM, p);
+      $('lp').value = ''; $('lp2').value = '';
+    } catch (err) { $('le').textContent = errText(err); }
+    $('lb').disabled = false; $('lb').textContent = label;
   });
   $('out').addEventListener('click', async () => {
-    if (dirty || saving) { clearTimeout(saveTimer); await ghSave(); }
-    try { localStorage.removeItem(CFG); sessionStorage.removeItem(CFG); localStorage.removeItem('pcj-cache'); } catch (e) {}
-    gh = null; data = norm(null); render();
-    $('lt').value = ''; $('le').textContent = ''; $('out').hidden = true; $('login').hidden = false; setNote('');
+    if (dirty || saving) { clearTimeout(saveTimer); await cloudSave(); }
+    if (auth) await auth.signOut();
   });
   window.addEventListener('beforeunload', e => { if (dirty || saving) { e.preventDefault(); e.returnValue = ''; } });
-  document.addEventListener('visibilitychange', async () => {
-    if (document.hidden || !gh || dirty || saving) return;
-    try {
-      const f = await ghLoad();
-      if (f.sha && f.sha !== gh.sha && !dirty && !saving) { gh.sha = f.sha; data = norm(f.data); render(); setNote('Laadisin teises seadmes tehtud muudatused.'); }
-    } catch (e) {}
-  });
-  if (saved && saved.token) $('lf').requestSubmit();
+  initFirebase().catch(err => { $('le').textContent = errText(err); });
 }
 
 render();
