@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Inventuur</title>
-<meta name="claude:search" content="A text-only tracker for several PC builds, sold PCs and several lists of items someone else ordered for you. Each PC is a small box with CPU, GPU, motherboard, RAM, SSD, power supply, CPU cooler, case and fans, their prices and a total; a sold PC keeps its parts and adds a sale price and profit, summed at the top; each order list has rows that add themselves, prices entered with 24% VAT shown also without VAT, and a total owed without VAT. Add as many of each as needed, rename them, drag boxes to reorder them, switch between tabs. Brutalist black page with bone-white boxes and earthy dark green total bars. Opened as a file it keeps data in the browser; served as a website it has its own username and password accounts, and each user's data is stored privately in the cloud, with export and import between the two.">
+<meta name="claude:search" content="A text-only tracker for several PC builds, sold PCs and several lists of items someone else ordered for you. Each PC is a small box with CPU, GPU, motherboard, RAM, SSD, power supply, CPU cooler, case and fans, their prices and a total; a sold PC keeps its parts and adds a sale price and profit, summed at the top; each order list has rows that add themselves, prices entered with 24% VAT shown also without VAT, and a total owed without VAT. Add as many of each as needed, rename them, drag boxes to reorder them, switch between tabs. Each unsold PC can show its parts as a spec sheet in JSON, in Estonian or English, to edit, copy or download. Brutalist black page with bone-white boxes and earthy dark green total bars. Opened as a file it keeps data in the browser; served as a website it has its own username and password accounts, and each user's data is stored privately in the cloud, with export and import between the two.">
 <style>
 /* VOICE brutalist, raw, text only, compact
    IDEA a wall of stamped ledger cards: hard boxes, thick rules, no rounding
@@ -38,8 +38,9 @@ body.dragnow{user-select:none;cursor:grabbing}
 .box.dragging{opacity:.3}
 .box.drop-before{box-shadow:-7px 0 0 var(--moss)}
 .box.drop-after{box-shadow:7px 0 0 var(--moss)}
-.mv{padding:0 10px;border:0;border-left:2px solid var(--ink);background:none;color:var(--ink);font:700 11px/1 Consolas,"Courier New",monospace;text-transform:uppercase;cursor:pointer}
-.mv:hover{background:var(--ink);color:var(--bg)}
+.mv,.jsn{padding:0 10px;border:0;border-left:2px solid var(--ink);background:none;color:var(--ink);font:700 11px/1 Consolas,"Courier New",monospace;text-transform:uppercase;cursor:pointer}
+.mv:hover,.jsn:hover{background:var(--ink);color:var(--bg)}
+.hd.j{grid-template-columns:auto minmax(0,1fr) auto auto auto}
 .box.done{opacity:.45;filter:grayscale(1)}
 .box.done:hover,.box.done:focus-within{opacity:.75}
 .box.done .mv{background:var(--ink);color:var(--bg)}
@@ -101,6 +102,18 @@ input::placeholder{color:var(--mut);opacity:.55}
 .ltab.on{background:var(--ink);color:var(--bg)}
 .ltab:focus-visible{outline:2px solid var(--moss);outline-offset:-4px}
 .lhint{margin:0;font-size:12px;color:var(--mut);line-height:1.5}
+.jd{width:min(640px,calc(100vw - 24px));max-width:none;max-height:calc(100dvh - 24px);padding:0;border:3px solid var(--ink);background:var(--bg);color:var(--ink);overflow:auto}
+.jd::backdrop{background:rgba(11,11,10,.8)}
+.jhd{display:grid;grid-template-columns:minmax(0,1fr) auto;border-bottom:3px solid var(--ink)}
+.jhd h2{font:900 16px/1.2 "Arial Black","Segoe UI Black",Impact,sans-serif;text-transform:uppercase;margin:0;padding:12px 14px;overflow-wrap:anywhere}
+.jl{display:flex;gap:6px;padding:10px 12px 0;border-bottom:2px solid var(--ink)}
+.jt{font:900 12px/1 "Arial Black","Segoe UI Black",Impact,sans-serif;text-transform:uppercase;padding:9px 14px;border:2px solid var(--ink);border-bottom:0;background:none;color:var(--ink);cursor:pointer}
+.jt[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.jd textarea{display:block;width:100%;min-height:200px;height:min(56vh,460px);resize:vertical;margin:0;padding:10px 12px;border:0;border-bottom:2px solid var(--ink);background:var(--fbg);color:var(--ink);font:13px/1.45 Consolas,"Cascadia Mono","Courier New",monospace;tab-size:2}
+.jd textarea:focus{outline:2px solid var(--moss);outline-offset:-2px}
+.jb{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px}
+.jb .add{margin:0;width:auto}
+.jst{font-size:12px;color:var(--mut)}
 @media(max-width:480px){.add{margin:6px 0;width:100%}.bar{padding-bottom:0}}
 </style>
 </head>
@@ -136,6 +149,12 @@ input::placeholder{color:var(--mut);opacity:.55}
     </div>
   </form>
 </div>
+<dialog class="jd" id="jd" aria-labelledby="jh">
+  <div class="jhd"><h2 id="jh">PC · JSON</h2><button class="x" type="button" id="jclose" aria-label="Sulge">×</button></div>
+  <div class="jl" role="group" aria-label="Keel"><button class="jt" type="button" id="jt-et" aria-pressed="true">ET</button><button class="jt" type="button" id="jt-en" aria-pressed="false">ENG</button></div>
+  <textarea id="jx" spellcheck="false" autocomplete="off" aria-label="Spetsifikatsioonid JSON-ina"></textarea>
+  <div class="jb"><button class="add" type="button" id="jc">Kopeeri</button><button class="add" type="button" id="jdl">Lae alla</button><span class="jst" id="jst" role="status"></span></div>
+</dialog>
 <script>
 {
 const KEY = 'pc-jupid';
@@ -183,10 +202,10 @@ const profit = p => num(p.sale) - pcTotal(p);
 const profitAll = () => data.sold.reduce((a, p) => a + (String(p.sale).trim() ? profit(p) : 0), 0);
 const showProfit = () => { $('profit').textContent = eur(profitAll()); };
 
-const head = (name, label, mv) => `<div class="hd"><button class="grip" type="button" title="Lohista, et liigutada (või nooleklahvid)" aria-label="Liiguta">⠿</button><input class="nm" value="${esc(name)}" aria-label="${label}" autocomplete="off">${mv ? `<button class="mv" type="button">${mv}</button>` : '<span></span>'}<button class="x" type="button" aria-label="Kustuta">×</button></div>`;
+const head = (name, label, mv, extra = '') => `<div class="hd${extra ? ' j' : ''}"><button class="grip" type="button" title="Lohista, et liigutada (või nooleklahvid)" aria-label="Liiguta">⠿</button><input class="nm" value="${esc(name)}" aria-label="${label}" autocomplete="off">${extra}${mv ? `<button class="mv" type="button">${mv}</button>` : '<span></span>'}<button class="x" type="button" aria-label="Kustuta">×</button></div>`;
 const pcBox = (p, sold) => {
   const shown = PARTS.filter(([k]) => !p.hidden.includes(k)), gone = PARTS.filter(([k]) => p.hidden.includes(k));
-  return `<div class="box" data-pc="${esc(p.id)}">${head(p.name, 'PC nimi', sold ? 'Tagasi' : 'Müüdud')}<div class="rows">${shown.map(([k, label]) =>
+  return `<div class="box" data-pc="${esc(p.id)}">${head(p.name, 'PC nimi', sold ? 'Tagasi' : 'Müüdud', sold ? '' : '<button class="jsn" type="button" title="Spetsifikatsioonid JSON-ina: kopeeri või lae alla">JSON</button>')}<div class="rows">${shown.map(([k, label]) =>
   `<div class="part" data-part="${k}"><span>${label}</span><input data-k="${k}" value="${esc(p.parts[k] || '')}" placeholder="mudel" aria-label="${label}" autocomplete="off"><input class="pr" data-h="${k}" value="${esc(p.prices[k] || '')}" placeholder="€" aria-label="${label} hind" autocomplete="off" inputmode="decimal"><button class="rm" type="button" aria-label="Eemalda rida ${label}" title="Eemalda rida">×</button></div>`).join('')}</div>
   ${gone.length ? `<div class="readd">${gone.map(([k, label]) => `<button class="ra" type="button" data-ra="${k}">+ ${label}</button>`).join('')}</div>` : ''}
   <div class="total cost"><span>Kokku</span><i>${eur(pcTotal(p))}</i><span></span></div>
@@ -303,6 +322,7 @@ for (const g of grids) {
       const inp = document.querySelector(`[data-pc="${p.id}"] [data-k="${k}"]`); if (inp) inp.focus();
       return;
     }
+    if (e.target.closest('.jsn')) { const p = getPc(box.dataset.pc); if (p) openJson(p); return; }
     const mv = e.target.closest('.mv');
     if (mv) {
       if (box.dataset.list) { const l = getList(box.dataset.list); if (l) { l.done = !l.done; save(); render(); } return; }
@@ -398,6 +418,60 @@ $('imp').addEventListener('click', () => {
   if (!confirm('Import asendab praegused andmed. Jätkan?')) return;
   data = norm(d); save(); render(); if (!WEB) setNote('Andmed imporditud.');
 });
+
+/* PC spetsifikatsioonid JSON-ina (ET / ENG), kopeeri või lae alla. Väärtused tulevad PC juppidest;
+   väljad, mida inventuuris pole (OS, tuumad, lõimed), jäävad tühjaks ja neid saab aknas ise täita. */
+const JL = {
+  et: {g1: 'Põhispetsifikatsioonid', cpu: 'Protsessor', ram: 'Mälu', gpu: 'Graafikakaart', storage: 'Andmesalvestus', g2: 'Tarkvara', os: 'Operatsioonisüsteem', g3: 'Protsessor', brand: 'Protsessor', cores: 'Tuumi', threads: 'Lõimi', g4: 'Komponendid', motherboard: 'Emaplaat', psu: 'Toiteplokk', cooler: 'Protsessori jahuti', case: 'Korpus', fans: 'Ventilaatorid'},
+  en: {g1: 'Main Specifications', cpu: 'Processor', ram: 'Memory', gpu: 'Graphics Card', storage: 'Storage', g2: 'Software', os: 'Operating System', g3: 'Processor', brand: 'Processor', cores: 'Cores', threads: 'Threads', g4: 'Components', motherboard: 'Motherboard', psu: 'Power Supply', cooler: 'CPU Cooler', case: 'Case', fans: 'Case Fans'}
+};
+/* [JSON-i võti, sildi võti, inventuuri jupp, kas väärtus tuleb jupist]; eemaldatud jupi väljad jäetakse välja */
+const SPEC = [
+  ['g1', [['cpu', 'cpu', 'cpu', 1], ['ram', 'ram', 'ram', 1], ['gpu', 'gpu', 'gpu', 1], ['storage', 'storage', 'ssd', 1]]],
+  ['g2', [['operating_system', 'os', null, 0]]],
+  ['g3', [['brand', 'brand', 'cpu', 1], ['cores', 'cores', 'cpu', 0], ['threads', 'threads', 'cpu', 0]]],
+  ['g4', [['motherboard', 'motherboard', 'mobo', 1], ['psu', 'psu', 'psu', 1], ['cooler', 'cooler', 'cooler', 1], ['case', 'case', 'case', 1], ['fans', 'fans', 'fans', 1]]]
+];
+function specJson(p, lang) {
+  const L = JL[lang], out = {}; let n = 0;
+  for (const [g, fields] of SPEC) {
+    const grp = {name: L[g]};
+    for (const [key, lab, part, own] of fields) {
+      if (part && p.hidden.includes(part)) continue;
+      grp[key] = {value: own ? String(p.parts[part] ?? '').trim() : '', label: L[lab]};
+    }
+    if (Object.keys(grp).length > 1) out['specs' + ++n] = grp;
+  }
+  return JSON.stringify(out, null, 2);
+}
+const jd = $('jd'); let jPc = null, jLang = 'et', jText = {};
+try { if (localStorage.getItem(KEY + '-jsonlang') === 'en') jLang = 'en'; } catch (e) {}
+const jFile = () => ((jPc && jPc.name || '').trim().replace(/[\\/:*?"<>|]+/g, '-') || 'PC') + (jLang === 'en' ? '-ENG' : '-ET') + '.json';
+function jShow() {
+  $('jt-et').setAttribute('aria-pressed', jLang === 'et'); $('jt-en').setAttribute('aria-pressed', jLang === 'en');
+  $('jx').value = jText[jLang] ?? specJson(jPc, jLang); $('jst').textContent = '';
+}
+function openJson(p) { jPc = p; jText = {}; $('jh').textContent = (p.name.trim() || 'PC') + ' · JSON'; jShow(); jd.showModal(); $('jx').scrollTop = 0; }
+const jSetLang = l => { jLang = l; try { localStorage.setItem(KEY + '-jsonlang', l); } catch (e) {} jShow(); };
+$('jt-et').addEventListener('click', () => jSetLang('et'));
+$('jt-en').addEventListener('click', () => jSetLang('en'));
+$('jx').addEventListener('input', () => { jText[jLang] = $('jx').value; $('jst').textContent = ''; });
+const jValid = () => { try { JSON.parse($('jx').value); return true; } catch (e) { $('jst').textContent = 'Tekstis on viga: see pole enam korrektne JSON.'; return false; } };
+$('jc').addEventListener('click', async () => {
+  if (!jValid()) return;
+  try { await navigator.clipboard.writeText($('jx').value); }
+  catch (e) { $('jx').focus(); $('jx').select(); if (!document.execCommand('copy')) { $('jst').textContent = 'Kopeerimine ei õnnestunud, vajuta Ctrl+C.'; return; } }
+  $('jst').textContent = 'Kopeeritud.';
+});
+$('jdl').addEventListener('click', () => {
+  if (!jValid()) return;
+  const a = document.createElement('a'), fn = jFile();
+  a.href = URL.createObjectURL(new Blob([$('jx').value], {type: 'application/json'})); a.download = fn;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  $('jst').textContent = 'Alla laaditud: ' + fn;
+});
+$('jclose').addEventListener('click', () => jd.close());
+jd.addEventListener('click', e => { if (e.target === jd) jd.close(); });
 
 /* Firebase: kasutajanimi + parool; iga kasutaja andmed Firestore'is users/{uid} (reeglid lubavad ainult omanikule) */
 const FB = {apiKey: 'AIzaSyDHPRJOFUA282xKD4nANlHjtFoM1ADXxUI', authDomain: 'pc-jupid.firebaseapp.com', projectId: 'pc-jupid', storageBucket: 'pc-jupid.firebasestorage.app', messagingSenderId: '782853226364', appId: '1:782853226364:web:7582610dd17a0533b3eef9'};
