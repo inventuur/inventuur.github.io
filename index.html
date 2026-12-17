@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Inventuur</title>
-<meta name="claude:search" content="A text-only tracker for several PC builds, sold PCs and several lists of items someone else ordered for you. Each PC is a small box with CPU, GPU, motherboard, RAM, SSD, power supply, CPU cooler, case and fans, their prices and a total; a sold PC keeps its parts and adds a sale price and profit, summed at the top; each order list has rows that add themselves, prices entered with 24% VAT shown also without VAT, and a total owed without VAT. Add as many of each as needed, rename them, drag boxes to reorder them, switch between tabs. Each unsold PC can show its parts as a spec sheet in JSON, in Estonian or English, to edit, copy or download, and its parts can be copied as plain text without prices. An inventory tab holds a plain list of items and prices that can be copied as text. Brutalist black page with bone-white boxes and earthy dark green total bars. Opened as a file it keeps data in the browser; served as a website it has its own username and password accounts, and each user's data is stored privately in the cloud, with export and import between the two.">
+<meta name="claude:search" content="A text-only tracker for several PC builds, sold PCs and several lists of items someone else ordered for you. Each PC is a small box with CPU, GPU, motherboard, RAM, SSD, power supply, CPU cooler, case and fans, their prices and a total; a sold PC keeps its parts and adds a sale price and profit, summed at the top; each order list has rows that add themselves, prices entered with 24% VAT shown also without VAT, and a total owed without VAT. Add as many of each as needed, rename them, drag boxes to reorder them, switch between tabs. Each unsold PC can show its parts as a spec sheet in JSON, in Estonian or English, to edit, copy or download, and its parts can be copied as plain text without prices. An inventory tab holds items and prices, sorted into part categories by name automatically with a manual override, and copied as text. Part fields of a PC open a searchable dropdown of free inventory items; an item can be in one PC only, and goes to the sold group when that PC is sold. A menu switches the dropdown and the order lists on and off. Brutalist black page with bone-white boxes and earthy dark green total bars. Opened as a file it keeps data in the browser; served as a website it has its own username and password accounts, and each user's data is stored privately in the cloud, with export and import between the two.">
 <style>
 /* VOICE brutalist, raw, text only, compact
    IDEA a wall of stamped ledger cards: hard boxes, thick rules, no rounding
@@ -75,9 +75,40 @@ input::placeholder{color:var(--mut);opacity:.55}
 .del:hover{color:var(--bg);background:var(--ink)}
 .ord.new:only-child .del{visibility:hidden}
 .rows>:last-child{border-bottom:0}
-#g-inv{grid-template-columns:minmax(0,640px)}
-#g-inv .ord{grid-template-columns:minmax(0,1fr) 7em 28px}
-#g-inv .ord.new .del{visibility:hidden}
+#g-inv{grid-template-columns:minmax(0,720px)}
+#g-inv .ord{grid-template-columns:minmax(0,1fr) 5.4em 6.6em 28px}
+#g-inv .ord.new .del,#g-inv .ord.new .ct{visibility:hidden}
+.cat{padding:11px 10px 6px;border-top:2px solid var(--ink);border-bottom:1px solid var(--line);font:900 12px/1 "Arial Black","Segoe UI Black",Impact,sans-serif;text-transform:uppercase}
+.ct{appearance:none;width:100%;min-height:30px;padding:0 18px 0 6px;border:2px solid transparent;color:var(--mut);background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='5'%3E%3Cpath d='M0 0h8L4 5z' fill='%238c8a80'/%3E%3C/svg%3E") no-repeat right 6px center;font:12px/1 Consolas,"Courier New",monospace;text-transform:uppercase;cursor:pointer}
+.ct:hover{border-color:var(--line);color:var(--ink)}
+.ct:focus{outline:none;border-color:var(--moss)}
+.ct option{background:var(--bg);color:var(--ink)}
+.use{grid-column:1/-1;margin-top:-3px;padding:0 8px 5px;font-size:11px;line-height:1.2;color:var(--moss);overflow-wrap:anywhere}
+.gone .st{padding:6px 8px;color:var(--mut);overflow-wrap:anywhere}
+.gone .st.pr{white-space:nowrap}
+.gone .use{color:var(--mut)}
+.bk{min-height:26px;border:1px solid var(--mut);background:none;color:var(--ink);font:700 11px/1 Consolas,"Courier New",monospace;text-transform:uppercase;cursor:pointer}
+.bk:hover{background:var(--ink);color:var(--bg)}
+.part{position:relative}
+.part.lnkd>span:first-child{color:var(--moss)}
+.dd{position:absolute;z-index:10;top:100%;left:5em;right:0;max-height:232px;overflow:auto;overscroll-behavior:contain;background:var(--bg);border:2px solid var(--moss)}
+.dd div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;padding:7px 8px;border-bottom:1px solid var(--line);cursor:pointer}
+.dd div:last-child{border-bottom:0}
+.dd b{font-weight:400;overflow-wrap:anywhere}
+.dd i{font-style:normal;white-space:nowrap}
+.dd .on,.dd div:not([aria-disabled]):hover{background:var(--acc)}
+.dd [aria-disabled]{color:var(--mut);cursor:default}
+.top{position:relative;display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin:0 0 18px}
+.top h1{margin:0}
+.burger{flex:none;display:grid;align-content:center;gap:5px;width:46px;height:42px;padding:0 10px;border:2px solid var(--ink);background:none;cursor:pointer}
+.burger i{display:block;height:3px;background:var(--ink)}
+.burger:hover,.burger[aria-expanded=true]{background:var(--ink)}
+.burger:hover i,.burger[aria-expanded=true] i{background:var(--bg)}
+.mp{position:absolute;z-index:15;top:calc(100% + 6px);right:0;width:min(290px,100%);border:2px solid var(--ink);background:var(--bg)}
+.mp button{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;padding:10px 12px;border:0;background:none;color:var(--ink);font:700 13px/1.2 Consolas,"Courier New",monospace;text-transform:uppercase;text-align:left;cursor:pointer}
+.mp button+button{border-top:1px solid var(--line)}
+.mp b{min-width:6.5em;padding:5px 6px;border:2px solid var(--line);color:var(--mut);text-align:center}
+.mp [aria-checked=true] b{background:var(--acc);border-color:var(--ink);color:var(--ink)}
 .cp{display:block;width:100%;padding:9px 10px;border:0;border-top:1px solid var(--line);background:none;color:var(--ink);font:700 11px/1 Consolas,"Courier New",monospace;text-transform:uppercase;cursor:pointer}
 .cp:hover{background:var(--ink);color:var(--bg)}
 .total{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px;align-items:baseline;padding:8px 4px 8px 10px;background:var(--acc);border-top:2px solid var(--ink);font-size:12px;font-weight:700;text-transform:uppercase}
@@ -124,7 +155,14 @@ input::placeholder{color:var(--mut);opacity:.55}
 </head>
 <body>
 <div class="wrap">
-  <h1>Inventuur</h1>
+  <div class="top">
+    <h1>Inventuur</h1>
+    <button class="burger" type="button" id="mb" aria-label="Valikud" aria-expanded="false" aria-controls="mp"><i></i><i></i><i></i></button>
+    <div class="mp" id="mp" hidden>
+      <button type="button" role="switch" data-opt="menu"><span>Rippmenüü</span><b></b></button>
+      <button type="button" role="switch" data-opt="boss"><span>Bossi tellimused</span><b></b></button>
+    </div>
+  </div>
   <div class="bar" role="tablist">
     <button class="tab" type="button" role="tab" id="t-pc" data-tab="pc">PC-d</button>
     <button class="tab" type="button" role="tab" id="t-sold" data-tab="sold">Müüdud</button>
@@ -172,10 +210,41 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 const eur = n => new Intl.NumberFormat('et-EE', {style:'currency', currency:'EUR', minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2}).format(n);
 const num = v => { const n = parseFloat(String(v ?? '').replace(/[\s€]/g, '').replace(',', '.')); return isFinite(n) ? n : 0; };
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-const newPc = n => ({id: newId(), name: 'PC' + n, parts: {}, prices: {}, sale: '', hidden: []});
-const normPc = p => ({id: p.id || newId(), name: String(p.name ?? ''), parts: p.parts || {}, prices: p.prices || {}, sale: p.sale == null ? '' : String(p.sale), hidden: Array.isArray(p.hidden) ? p.hidden : []});
+const newPc = n => ({id: newId(), name: 'PC' + n, parts: {}, prices: {}, sale: '', hidden: [], inv: {}});
+const normPc = p => ({id: p.id || newId(), name: String(p.name ?? ''), parts: p.parts || {}, prices: p.prices || {}, sale: p.sale == null ? '' : String(p.sale), hidden: Array.isArray(p.hidden) ? p.hidden : [], inv: p.inv && typeof p.inv === 'object' ? p.inv : {}});
 const newList = n => ({id: newId(), name: 'Tellimus ' + n, orders: []});
 const normOrders = a => (Array.isArray(a) ? a : []).map(o => ({id: o.id || newId(), item: String(o.item ?? ''), price: o.price == null ? '' : String(o.price)}));
+
+/* inventuuri kategooriad = PC jupid + Muu; kategooria arvatakse nimest, käsitsi valik (o.cat) jääb peale */
+const CATS = [...PARTS, ['muu', 'Muu']];
+const MODELS = [
+  ['cpu', /\bi[3579]\b|\bi[3579][\s-]*\d{3,5}[a-z]{0,2}\b|\bcore\s*(?:ultra|2)\b|\bultra\s*[3579]\s*\d{3}|ryzen|threadripper|athlon|celeron|pentium|\bxeon|\bepyc|protsessor|processor|\bcpu\b|\bfx-?\d{4}\b|\br[3579]\s*-?\d{4}[a-z0-9]{0,3}\b|\b\d[1-9]\d\dx(?:3d)?\b|\b\d{4}g[et]?\b|\b1[0-5][1-9]00(?:[kft]|kf|ks)?\b|\b[2-9]\d{3}k[fs]?\b/],
+  ['gpu', /\b(?:rtx|gtx|gts|geforce|radeon|quadro)|\brx\s*-?(?:[45]\d0|[5-9]\d{3}|vega)|\bgt\s*-?\d{3,4}\b|\barc\s*[ab]\d{3}|\bvega\s*(?:56|64)|\b\d{4}\s*(?:ti|xt|xtx|gre|super)\b|\br[579]\s*-?[23]\d0x?\b/],
+  ['mobo', /\b(?:h61|b75|[hz]77|h81|b85|[hz]87|[hz]97|x[79]9|h110|b150|[hz]170|b250|[hz]270|h310|b36[05]|[hz]370|z390|h410|b460|h470|z490|h510|b560|h570|z590|h610|b660|h670|z690|b760|h770|z790|h810|b860|z890|x299|a320|b350|x370|b450|x470|[ab]5[25]0|x570|a620|b650|x670|b8[45]0|x870|x399|trx[45]0|wrx[89]0)[a-z]{0,2}\b/],
+  ['cooler', /\bnh-?[a-z]?\d|\bhyper\s*(?:212|h|t)|(?:dark|pure|shadow) rock|(?:pure|silent) loop|freezer|\ba[kg]\s?[2-6]\d0\b|gammaxx|assassin|peerless|phantom spirit|frost (?:spirit|commander|tower)|masterliquid|masterair|kraken|corsair\s+(?:hydro\s+|icue\s+)?h\d{2,3}|\bh1(?:00|05|15|50|55)i\b|mugen|\bfuma|\bl[est]\d{3}\b|wraith|\bu1[24][sa]\b|\bd15\b|\bl9[ia]\b|\bse-2\d\d|galahad|\bfera\b|fortis|spartan|grandis/]
+];
+function detect(s) {
+  const t = String(s ?? '').toLowerCase().replace(/cooler\s*master/g, 'coolermaster')
+    .replace(/(.)(?:\+|\bkoos\b|\bja\b|\bwith\b)\s*(?:\S+\s+)?(?:jahut\S*|cooler\b|f[äa]nn\S*)/g, '$1 ').replace(/jahutiga|jahutita|f[äa]nni(?:de)?ga/g, ' ');
+  const is = re => re.test(t);
+  if (is(/korpuse\s*(?:jahut|f[äa]n|vent)|\bcase\s*fan/)) return 'fans';
+  if (is(/(?:cpu|protsessori)\s*-?\s*(?:jahut|cooler|f[äa]n|vent)/)) return 'cooler';
+  if (is(/emaplaa|p[õo]hiplaa|motherboard|mainboard|\bmobo\b/)) return 'mobo';
+  if (is(/toiteplok|toiteallik|\bpsu\b|power\s*supply/)) return 'psu';
+  if (is(/korpus|\bcase\b|chassis|\bnzxt\s*h\d|\bh\d{1,3}\s*(?:flow|elite)\b/)) return 'case';
+  if (is(/graafikakaar|videokaar|\bgpu\b|graphics card/)) return 'gpu';
+  if (is(/jahut|\bcooler\b|\baio\b|heatsink|radiaator/)) return 'cooler';
+  const hit = MODELS.map(([k, re]) => [k, t.search(re)]).filter(m => m[1] >= 0).sort((a, b) => a[1] - b[1])[0];
+  if (hit) return hit[0];
+  if (is(/f[äa]nn|\bfans?\b|ventil|\bnf-?[a-z]\d|\barctic\s*(?:[pfs]\d|bionix)|\bp1[24]\b|sickleflow|(?:light|silent|pure|shadow) wings|\b(?:ll|ql|sp|ml|af|rs|rx|rf|fc|cf|fk|tf|sl|al)1[24]0\b|uni\s*fan|\baer\b|\bkaze\b/)) return 'fans';
+  if (is(/\bssd\b|\bhdd\b|nvme|\bm\.2|k[õo]vaketas|\d\s*tb\b|\bsn\d{3}|\b[89]\d0\s*(?:evo|pro|qvo|plus)|\b[mb]x\d00\b|\bnv[123]\b|\bkc\d{3,4}|\ba400\b|barracuda|firecuda|ironwolf|\bwd\b|\b[eq]vo\b/)) return 'ssd';
+  if (is(/\bddr|\bram\b|m[äa]lu(?!kaar|pulk)|\bmemory\b|dimm|\d\s*x\s*(?:2|4|8|16|24|32|48)\s*g|vengeance|ripjaws|trident|ballistix|\bfury\b|hyperx|\bcl\d\d\b|flare x|\baegis\b|t-?force|\bviper\b|\bxpg\b|dominator|\d{4}\s*m(?:hz|t)|\b(?:4|8|16|24|32|48|64|96)\s*gb\b/)) return 'ram';
+  if (is(/\d{3,4}\s*w(?:att)?\b|\b80\s*(?:\+|plus)|\b(?:rm|cx|tx|ax|sf|vs|cv)\s?\d{3,4}|\bhx\s?(?:[6-9]\d0|1\d00)|(?:straight|pure|system|dark) power|focus [gps][xmp]|\bmwe\b|toughpower|supernova|seasonic|leadex|\bp[klqf]\d{3}|\ba\d{3}(?:bn|gl|gf)|\b(?:gold|bronze|platinum)\b/)) return 'psu';
+  if (is(/\b(?:120|128|240|250|256|480|500|512|960|1000)\s*gb\b/)) return 'ssd';
+  if (is(/nzxt|meshify|fractal|\bdefine\b|pop air|\bnorth\b|torrent|lancool|\bo11|lian li|(?:pure|silent|dark) base|masterbox|masterframe|silencio|\b[2-7]\d{3}[dx]\b|matrexx|\bcc560|\bch\d{3}|montech|phanteks|eclipse|\bp[3-6]00a|kolink|aerocool|zalman|carbide|\bkrux|modecom|signum|gamemax|jonsbo|cougar|antec|\bhyte|\btower\b/)) return 'case';
+  if (is(/(?:^|\D)(?:80|92|120|140|200)\s*mm\b/)) return 'fans';
+  return 'muu';
+}
 
 /* andmed: failina avatud -> brauseri mälu; veebilehena (http/https) -> Firebase */
 const WEB = /^https?:$/.test(location.protocol);
@@ -188,7 +257,10 @@ function norm(d) {
   x.lists = (x.lists || []).map(l => ({id: l.id || newId(), name: String(l.name ?? ''), orders: normOrders(l.orders), closed: !!l.closed, done: !!l.done}));
   x.sold = (x.sold || []).map(normPc);
   x.nPc = x.nPc || x.pcs.length + 1; x.nList = x.nList || x.lists.length + 1;
-  x.inv = normOrders(x.inv);
+  x.inv = (Array.isArray(x.inv) ? x.inv : []).map(o => ({...normOrders([o])[0], cat: CATS.some(c => c[0] === o.cat) ? o.cat : '', sold: String(o.sold || '')}));
+  const ids = new Set(x.inv.map(o => o.id));
+  for (const p of [...x.pcs, ...x.sold]) for (const k in p.inv) { if (!ids.delete(p.inv[k])) delete p.inv[k]; }
+  x.opts = {menu: !x.opts || x.opts.menu !== false, boss: !x.opts || x.opts.boss !== false};
   x.tab = ['pc', 'sold', 'boss', 'inv'].includes(x.tab) ? x.tab : 'pc';
   return x;
 }
@@ -207,6 +279,12 @@ const listTotal = l => l.orders.reduce((a, o) => a + net(o.price), 0);
 const getPc = id => data.pcs.find(p => p.id === id) || data.sold.find(p => p.id === id);
 const isSold = p => data.sold.includes(p);
 const getList = id => data.lists.find(l => l.id === id);
+/* inventuuri jupp on korraga ainult ühes PC-s: p.inv[osa] = jupi id; müüdud PC jupid on „Müüdud” all */
+const getInv = id => data.inv.find(o => o.id === id);
+const catOf = o => o.cat || detect(o.item);
+const useOf = id => { for (const p of [...data.pcs, ...data.sold]) for (const k in p.inv) if (p.inv[k] === id) return {p, k, sold: isSold(p)}; return null; };
+const soldIn = o => { const u = useOf(o.id); return u ? (u.sold ? u.p.name.trim() || 'PC' : '') : o.sold; };
+const invLive = () => { const a = data.inv.filter(o => !soldIn(o)); return CATS.map(([k, label]) => [label, a.filter(o => catOf(o) === k)]).filter(g => g[1].length); };
 const profit = p => num(p.sale) - pcTotal(p);
 const profitAll = () => data.sold.reduce((a, p) => a + (String(p.sale).trim() ? profit(p) : 0), 0);
 const showProfit = () => { $('profit').textContent = eur(profitAll()); };
@@ -215,29 +293,38 @@ const head = (name, label, mv, extra = '') => `<div class="hd${extra ? ' j' : ''
 const pcBox = (p, sold) => {
   const shown = PARTS.filter(([k]) => !p.hidden.includes(k)), gone = PARTS.filter(([k]) => p.hidden.includes(k));
   return `<div class="box" data-pc="${esc(p.id)}">${head(p.name, 'PC nimi', sold ? 'Tagasi' : 'Müüdud', sold ? '' : '<button class="jsn" type="button" title="Spetsifikatsioonid JSON-ina: kopeeri või lae alla">JSON</button>')}<div class="rows">${shown.map(([k, label]) =>
-  `<div class="part" data-part="${k}"><span>${label}</span><input data-k="${k}" value="${esc(p.parts[k] || '')}" placeholder="mudel" aria-label="${label}" autocomplete="off"><input class="pr" data-h="${k}" value="${esc(p.prices[k] || '')}" placeholder="€" aria-label="${label} hind" autocomplete="off" inputmode="decimal"><button class="rm" type="button" aria-label="Eemalda rida ${label}" title="Eemalda rida">×</button></div>`).join('')}</div>
+  `<div class="part${p.inv[k] ? ' lnkd' : ''}" data-part="${k}"><span>${label}</span><input data-k="${k}" value="${esc(p.parts[k] || '')}" placeholder="mudel" aria-label="${label}" autocomplete="off"><input class="pr" data-h="${k}" value="${esc(p.prices[k] || '')}" placeholder="€" aria-label="${label} hind" autocomplete="off" inputmode="decimal"><button class="rm" type="button" aria-label="Eemalda rida ${label}" title="Eemalda rida">×</button></div>`).join('')}</div>
   ${gone.length ? `<div class="readd">${gone.map(([k, label]) => `<button class="ra" type="button" data-ra="${k}">+ ${label}</button>`).join('')}</div>` : ''}
   ${sold ? '' : '<button class="cp" type="button" title="Kopeeri juppide nimetused ja kirjeldused, ilma hindadeta">Kopeeri jupid</button>'}
   <div class="total cost"><span>Kokku</span><i>${eur(pcTotal(p))}</i><span></span></div>
   <div class="part sale"><span>Müügihind</span><span></span><input class="pr" data-s="1" value="${esc(p.sale)}" placeholder="€" aria-label="Müügihind" autocomplete="off" inputmode="decimal"><span></span></div>
-  <div class="total kp"><span>Kasum</span><i>${String(p.sale).trim() ? eur(profit(p)) : '–'}</i><span></span></div></div>`;
+  ${sold ? `<div class="total kp"><span>Kasum</span><i>${String(p.sale).trim() ? eur(profit(p)) : '–'}</i><span></span></div>` : ''}</div>`;
 };
 const ordRow = o => `<div class="ord${o ? '' : ' new'}" data-id="${o ? esc(o.id) : ''}"><input class="it" value="${o ? esc(o.item) : ''}" placeholder="Mis tellis" aria-label="Mis tellis" autocomplete="off"><input class="pr op" value="${o ? esc(o.price) : ''}" placeholder="€" aria-label="Hind käibemaksuga" autocomplete="off" inputmode="decimal"><span class="net">${o && o.price.trim() ? eur2(net(o.price)) : ''}</span><button class="del" type="button" aria-label="Kustuta rida" title="Kustuta rida">×</button></div>`;
 const listBox = l => `<div class="box${l.done ? ' done' : ''}" data-list="${esc(l.id)}">${head(l.name, 'Tellimuse nimi', l.done ? '✓ Kohal' : 'Kohal')}<div class="ohd"><span>Mis</span><span>KM-ga</span><span>KM-ta</span><span></span></div><div class="rows">${l.orders.map(ordRow).join('')}${l.closed && l.orders.length ? '' : ordRow(null)}</div>
   <div class="total o"><span>Kokku KM-ta</span><i>${eur2(listTotal(l))}</i><span></span></div></div>`;
-const invRow = o => `<div class="ord${o ? '' : ' new'}" data-id="${o ? esc(o.id) : ''}"><input class="it" value="${o ? esc(o.item) : ''}" placeholder="Asi" aria-label="Asi" autocomplete="off"><input class="pr" value="${o ? esc(o.price) : ''}" placeholder="Hind €" aria-label="Hind" autocomplete="off" inputmode="decimal"><button class="del" type="button" aria-label="Kustuta rida" title="Kustuta rida">×</button></div>`;
+const invRow = o => { const u = o && useOf(o.id), c = o ? catOf(o) : 'muu'; return `<div class="ord${o ? '' : ' new'}" data-id="${o ? esc(o.id) : ''}"><input class="it" value="${o ? esc(o.item) : ''}" placeholder="Asi" aria-label="Asi" autocomplete="off"><input class="pr" value="${o ? esc(o.price) : ''}" placeholder="Hind €" aria-label="Hind" autocomplete="off" inputmode="decimal"><select class="ct" aria-label="Kategooria" title="Muuda kategooriat">${CATS.map(([k, label]) => `<option value="${k}"${k === c ? ' selected' : ''}>${label}</option>`).join('')}</select><button class="del" type="button" aria-label="Kustuta rida" title="Kustuta rida">×</button>${u ? `<span class="use">${esc(u.p.name.trim() || 'PC')}</span>` : ''}</div>`; };
+const goneRow = o => `<div class="ord gone" data-id="${esc(o.id)}"><span class="st">${esc(o.item)}</span><span class="st pr">${esc(priceText(o.price))}</span><button class="bk" type="button" title="Too jupp inventuuri tagasi">Tagasi</button><button class="del" type="button" aria-label="Kustuta rida" title="Kustuta rida">×</button><span class="use">${esc(soldIn(o))}</span></div>`;
+function renderInv() {
+  const gone = data.inv.filter(soldIn);
+  $('g-inv').innerHTML = `<div class="box"><div class="rows">${invRow(null)}${invLive().map(([label, a]) => `<div class="cat">${label}</div>${a.map(invRow).join('')}`).join('')}${gone.length ? `<div class="cat">Müüdud</div>${gone.map(goneRow).join('')}` : ''}</div></div>`;
+}
 
 function render() {
+  ddClose();
   $('g-pc').innerHTML = data.pcs.length ? data.pcs.map(p => pcBox(p, false)).join('') : '<p class="empty">PC-sid pole. Vajuta „+ Lisa PC”.</p>';
   $('g-sold').innerHTML = data.sold.length ? data.sold.map(p => pcBox(p, true)).join('') : '<p class="empty">Müüdud arvuteid pole. Vajuta PC kastil „Müüdud”.</p>';
   $('g-boss').innerHTML = data.lists.length ? [...data.lists.filter(l => !l.done), ...data.lists.filter(l => l.done)].map(listBox).join('') :'<p class="empty">Tellimusi pole. Vajuta „+ Lisa tellimus”.</p>';
-  $('g-inv').innerHTML = `<div class="box"><div class="rows">${data.inv.map(invRow).join('')}${invRow(null)}</div></div>`;
+  renderInv();
+  $('t-boss').hidden = !data.opts.boss;
+  if (data.tab === 'boss' && !data.opts.boss) data.tab = 'pc';
+  for (const b of $('mp').children) { const on = data.opts[b.dataset.opt]; b.setAttribute('aria-checked', on); b.querySelector('b').textContent = on ? 'Sees' : 'Väljas'; }
   const tab = data.tab;
   for (const t of ['pc', 'sold', 'boss', 'inv']) { $('g-' + t).hidden = tab !== t; $('t-' + t).setAttribute('aria-selected', tab === t); }
   $('add').hidden = tab === 'sold' || tab === 'inv';
   $('cinv').hidden = tab !== 'inv';
   $('add').textContent = tab === 'pc' ? '+ Lisa PC' : '+ Lisa tellimus';
-  $('sumbar').hidden = tab === 'boss' || tab === 'inv';
+  $('sumbar').hidden = tab !== 'sold';
   showProfit();
 }
 const setTotal = (box, n) => { box.querySelector('.total i').textContent = box.dataset.list ? eur2(n) : eur(n); };
@@ -264,8 +351,8 @@ for (const g of grids) {
     const pc = getPc(box.dataset.pc), list = getList(box.dataset.list);
     if (t.classList.contains('nm')) { (pc || list).name = t.value; save(); return; }
     if (pc) {
-      if (t.dataset.k) pc.parts[t.dataset.k] = t.value;
-      if (t.dataset.h) { pc.prices[t.dataset.h] = t.value; setTotal(box, pcTotal(pc)); setProfit(box, pc); }
+      if (t.dataset.k) { typePart(t, pc); ddShow(t, t.value); }
+      if (t.dataset.h) { const o = getInv(pc.inv[t.dataset.h]); if (o) o.price = t.value; pc.prices[t.dataset.h] = t.value; setTotal(box, pcTotal(pc)); setProfit(box, pc); }
       if (t.dataset.s) { pc.sale = t.value; setProfit(box, pc); }
       save(); return;
     }
@@ -284,7 +371,9 @@ for (const g of grids) {
       setTotal(box, listTotal(list)); save();
     }
   });
+  g.addEventListener('focusin', e => { if (e.target.dataset.k) ddShow(e.target, ''); });
   g.addEventListener('keydown', e => {
+    if (ddKey(e)) { e.preventDefault(); return; }
     if (e.key !== 'Enter') return;
     const t = e.target; if (t.tagName !== 'INPUT') return;
     e.preventDefault();
@@ -309,6 +398,7 @@ for (const g of grids) {
       const fallback = pc ? 'PC' + ((isSold(pc) ? data.sold : data.pcs).indexOf(pc) + 1) : 'Tellimus ' + (data.lists.indexOf(list) + 1);
       t.value = fallback; (pc || list).name = fallback; save();
     }
+    if (t.dataset.k) leavePart(t, getPc(box.dataset.pc));
     const list = getList(box.dataset.list); if (!list) return;
     setTimeout(() => {
       for (const row of [...box.querySelectorAll('.ord:not(.new)')]) {
@@ -321,10 +411,12 @@ for (const g of grids) {
   });
   g.addEventListener('click', e => {
     const box = e.target.closest('.box'); if (!box) return;
+    if (e.target.dataset.k && ddIn !== e.target) { ddShow(e.target, ''); return; }
     const rm = e.target.closest('.rm');
     if (rm) {
       const p = getPc(box.dataset.pc), k = rm.closest('.part').dataset.part;
       if (p && !p.hidden.includes(k)) p.hidden.push(k);
+      if (p && p.inv[k]) { delete p.inv[k]; p.parts[k] = ''; p.prices[k] = ''; }
       save(); render(); return;
     }
     const ra = e.target.closest('.ra');
@@ -353,6 +445,8 @@ for (const g of grids) {
         setTimeout(() => { if (x.isConnected) { x.classList.remove('armed'); x.textContent = '×'; } }, 3000);
         return;
       }
+      const dp = data.sold.find(p => p.id === box.dataset.pc);
+      if (dp) for (const k in dp.inv) { const o = getInv(dp.inv[k]); if (o) o.sold = dp.name.trim() || 'PC'; }
       if (box.dataset.pc) { data.pcs = data.pcs.filter(p => p.id !== box.dataset.pc); data.sold = data.sold.filter(p => p.id !== box.dataset.pc); }
       else data.lists = data.lists.filter(l => l.id !== box.dataset.list);
       save(); render(); return;
@@ -373,7 +467,7 @@ for (const g of grids) {
 /* tekstina kopeerimine: PC jupid ilma hindadeta, inventuur koos hindadega */
 const partsText = p => PARTS.filter(([k]) => !p.hidden.includes(k) && String(p.parts[k] ?? '').trim()).map(([k, label]) => `${label}: ${String(p.parts[k]).trim()}`).join('\n');
 const priceText = v => { const s = String(v).replace(/€/g, '').trim(); return /\d$/.test(s) ? s + ' €' : s; };
-const invText = () => data.inv.map(o => [o.item.trim(), priceText(o.price)].filter(Boolean).join(' - ')).filter(Boolean).join('\n');
+const invText = () => invLive().flatMap(g => g[1]).map(o => [o.item.trim(), priceText(o.price)].filter(Boolean).join(' - ')).filter(Boolean).join('\n');
 async function copyText(text, btn) {
   const label = btn.dataset.label || (btn.dataset.label = btn.textContent);
   const say = m => { btn.textContent = m; clearTimeout(btn.sayTimer); btn.sayTimer = setTimeout(() => { btn.textContent = label; }, 1500); };
@@ -388,37 +482,117 @@ async function copyText(text, btn) {
   say('Kopeeritud');
 }
 
-/* inventuur: asi ja hind, uus rida tekib ise */
+/* inventuur: ülemine rida on lisamiseks; realt lahkudes läheb jupp oma kategooria alla */
 const gi = $('g-inv');
+let press = false, waiting = false, drawing = false;
+document.addEventListener('pointerdown', () => { press = true; }, true);
+for (const n of ['pointerup', 'pointercancel']) document.addEventListener(n, () => { press = false; if (waiting) { waiting = false; setTimeout(regroup, 0); } }, true);
+function regroup(force, toNew) {
+  const a = document.activeElement, row = gi.contains(a) && a.closest('.ord');
+  if (row && a.tagName === 'SELECT' && force !== true) return; /* avatud valikut ei sulge */
+  const at = row && !toNew ? {id: row.dataset.id, cls: a.classList[0], s: a.selectionStart, e: a.selectionEnd} : null;
+  const kept = data.inv.filter(o => o.item.trim() || o.price.trim() || (at && at.id === o.id));
+  if (kept.length !== data.inv.length) { data.inv = kept; save(); }
+  drawing = true; renderInv(); drawing = false;
+  const r = toNew ? gi.querySelector('.new') : at && (at.id ? [...gi.querySelectorAll('.ord')].find(x => x.dataset.id === at.id) : gi.querySelector('.new'));
+  const el = r && r.querySelector('.' + (at ? at.cls : 'it')); if (!el) return;
+  el.focus({preventScroll: true});
+  if (at && at.s != null && el.setSelectionRange) el.setSelectionRange(at.s, at.e);
+  el.scrollIntoView({block: 'nearest'});
+}
 $('cinv').addEventListener('click', e => copyText(invText(), e.currentTarget));
 gi.addEventListener('input', e => {
-  const t = e.target, row = t.closest('.ord'); if (!row) return;
-  let o = data.inv.find(x => x.id === row.dataset.id);
-  if (!o) {
-    o = {id: newId(), item: '', price: ''}; data.inv.push(o);
-    row.dataset.id = o.id; row.classList.remove('new');
-    row.parentElement.insertAdjacentHTML('beforeend', invRow(null));
-  }
-  o[t.classList.contains('it') ? 'item' : 'price'] = t.value; save();
+  const t = e.target, row = t.closest('.ord'); if (!row || t.classList.contains('ct')) return;
+  let o = getInv(row.dataset.id);
+  if (!o) { o = {id: newId(), item: '', price: '', cat: '', sold: ''}; data.inv.push(o); row.dataset.id = o.id; row.classList.remove('new'); }
+  o[t.classList.contains('it') ? 'item' : 'price'] = t.value;
+  row.querySelector('.ct').value = catOf(o);
+  const u = useOf(o.id); if (u) { u.p.parts[u.k] = o.item; u.p.prices[u.k] = o.price; }
+  save();
+});
+gi.addEventListener('change', e => {
+  if (!e.target.classList.contains('ct')) return;
+  const o = getInv(e.target.closest('.ord').dataset.id); if (!o) return;
+  o.cat = e.target.value === detect(o.item) ? '' : e.target.value; save(); regroup(true);
 });
 gi.addEventListener('keydown', e => {
   if (e.key !== 'Enter' || e.target.tagName !== 'INPUT') return;
   e.preventDefault();
-  const ins = [...gi.querySelectorAll('input')], next = ins[ins.indexOf(e.target) + 1]; if (next) next.focus();
+  const row = e.target.closest('.ord');
+  if (e.target.classList.contains('it')) { row.querySelector('.pr').focus(); return; }
+  const its = [...gi.querySelectorAll('.it')], next = its[its.indexOf(row.querySelector('.it')) + 1];
+  if (row === row.parentElement.firstElementChild || !next) regroup(true, true); else next.focus();
 });
-gi.addEventListener('focusout', () => setTimeout(() => {
-  for (const row of gi.querySelectorAll('.ord:not(.new)')) {
-    if (row.contains(document.activeElement)) continue;
-    const o = data.inv.find(x => x.id === row.dataset.id);
-    if (o && !o.item.trim() && !o.price.trim()) { data.inv = data.inv.filter(x => x !== o); row.remove(); save(); }
-  }
-}, 0));
+gi.addEventListener('focusout', e => {
+  const row = e.target.closest('.ord'); if (drawing || !row || row.contains(e.relatedTarget)) return;
+  if (press) { waiting = true; return; }
+  setTimeout(() => { if (!row.contains(document.activeElement)) regroup(); }, 0);
+});
 gi.addEventListener('click', e => {
-  const d = e.target.closest('.del'); if (!d) return;
-  const row = d.closest('.ord');
-  data.inv = data.inv.filter(o => o.id !== row.dataset.id); row.remove(); save();
+  const b = e.target.closest('.del, .bk'); if (!b) return;
+  const o = getInv(b.closest('.ord').dataset.id); if (!o) return;
+  const u = useOf(o.id); if (u) delete u.p.inv[u.k];
+  if (b.classList.contains('bk')) { o.sold = ''; if (u) { u.p.parts[u.k] = ''; u.p.prices[u.k] = ''; } }
+  else data.inv = data.inv.filter(x => x !== o);
+  save(); render();
 });
 
+/* PC jupi väljal rippmenüü inventuurist: vabad jupid valitavad, teises PC-s olevad hallid */
+const dd = document.createElement('div'); dd.className = 'dd'; dd.id = 'dd'; dd.setAttribute('role', 'listbox');
+let ddIn = null, ddAt = -1;
+function ddClose() { if (!ddIn) return; ddIn.removeAttribute('aria-controls'); ddIn.removeAttribute('aria-activedescendant'); ddIn = null; ddAt = -1; dd.remove(); }
+function ddShow(inp, q) {
+  const pc = getPc(inp.closest('.box').dataset.pc), k = inp.dataset.k;
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  const all = !data.opts.menu || !pc ? [] : data.inv.filter(o => o.item.trim() && catOf(o) === k && pc.inv[k] !== o.id && !soldIn(o) && words.every(w => o.item.toLowerCase().includes(w)));
+  ddClose(); if (!all.length) return;
+  const free = all.filter(o => !useOf(o.id)), used = all.filter(o => useOf(o.id));
+  dd.innerHTML = free.map((o, i) => `<div role="option" id="dd${i}" data-id="${esc(o.id)}"><b>${esc(o.item)}</b><i>${esc(priceText(o.price))}</i></div>`).join('') + used.map(o => `<div role="option" aria-disabled="true"><b>${esc(o.item)}</b><i>${esc(useOf(o.id).p.name.trim() || 'PC')}</i></div>`).join('');
+  ddIn = inp; inp.setAttribute('aria-controls', 'dd'); inp.closest('.part').append(dd); dd.scrollTop = 0; dd.scrollIntoView({block: 'nearest'});
+}
+function ddKey(e) {
+  if (!ddIn || e.target !== ddIn) return false;
+  if (e.key === 'Escape') { ddClose(); return true; }
+  const opts = [...dd.querySelectorAll('[data-id]')];
+  if (e.key === 'Enter' && opts[ddAt]) { pick(ddIn, getInv(opts[ddAt].dataset.id)); return true; }
+  if ((e.key !== 'ArrowDown' && e.key !== 'ArrowUp') || !opts.length) return false;
+  ddAt = (ddAt + (e.key === 'ArrowDown' ? 1 : ddAt < 0 ? 0 : -1) + opts.length) % opts.length;
+  opts.forEach((o, i) => o.classList.toggle('on', i === ddAt));
+  opts[ddAt].scrollIntoView({block: 'nearest'}); ddIn.setAttribute('aria-activedescendant', opts[ddAt].id);
+  return true;
+}
+function pick(inp, o) {
+  const box = inp.closest('.box'), row = inp.closest('.part'), pc = getPc(box.dataset.pc), k = inp.dataset.k;
+  if (!pc || !o || useOf(o.id) || soldIn(o)) return;
+  if (!o.price.trim() && !pc.inv[k] && !row.dataset.was) o.price = String(pc.prices[k] || '');
+  pc.inv[k] = o.id; pc.parts[k] = o.item; pc.prices[k] = o.price;
+  inp.value = o.item; row.querySelector('.pr').value = o.price; row.classList.add('lnkd'); delete row.dataset.was; delete inp.dataset.ch;
+  setTotal(box, pcTotal(pc)); setProfit(box, pc); ddClose(); save();
+}
+/* välja muutmine vabastab valitud jupi inventuuri tagasi */
+function typePart(inp, pc) {
+  const row = inp.closest('.part'), k = inp.dataset.k, o = getInv(pc.inv[k]);
+  pc.parts[k] = inp.value; inp.dataset.ch = '1';
+  if (o && inp.value.trim() !== o.item.trim()) { delete pc.inv[k]; row.classList.remove('lnkd'); row.dataset.was = '1'; }
+  if (!inp.value.trim() && row.dataset.was) { pc.prices[k] = ''; row.querySelector('.pr').value = ''; setTotal(row.closest('.box'), pcTotal(pc)); setProfit(row.closest('.box'), pc); }
+}
+/* täpselt sama nimega vaba jupp seotakse ka siis, kui nimi kirjutati käsitsi */
+function leavePart(inp, pc) {
+  if (ddIn === inp) ddClose();
+  const k = inp.dataset.k, name = inp.value.trim().toLowerCase(), typed = inp.dataset.ch; delete inp.dataset.ch;
+  if (!typed || !name || !pc || pc.inv[k] || !data.opts.menu || !inp.isConnected) return;
+  const o = data.inv.find(x => x.item.trim().toLowerCase() === name && catOf(x) === k && !useOf(x.id) && !soldIn(x));
+  if (o) pick(inp, o);
+}
+dd.addEventListener('mousedown', e => e.preventDefault());
+dd.addEventListener('click', e => { e.stopPropagation(); const d = e.target.closest('[data-id]'); if (d && ddIn) pick(ddIn, getInv(d.dataset.id)); });
+
+/* valikute menüü */
+const menu = on => { $('mp').hidden = !on; $('mb').setAttribute('aria-expanded', on); };
+$('mb').addEventListener('click', () => menu($('mp').hidden));
+$('mp').addEventListener('click', e => { const b = e.target.closest('[data-opt]'); if (!b) return; data.opts[b.dataset.opt] = !data.opts[b.dataset.opt]; save(); render(); });
+document.addEventListener('pointerdown', e => { if (!$('mp').hidden && !e.target.closest('.top')) menu(false); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('mp').hidden) { menu(false); $('mb').focus(); } });
 /* kastide liigutamine: lohista haardest või nooleklahvid haardel */
 const idOf = box => box.dataset.list || box.dataset.pc;
 const arrOf = box => box.dataset.list ? data.lists : (isSold(getPc(box.dataset.pc)) ? data.sold : data.pcs);
