@@ -98,6 +98,11 @@ input::placeholder{color:var(--mut);opacity:.55}
 .dd i{font-style:normal;white-space:nowrap}
 .dd .on,.dd div:not([aria-disabled]):hover{background:var(--acc)}
 .dd [aria-disabled]{color:var(--mut);cursor:default}
+.two{display:flex;gap:6px;margin-left:auto}
+.two .add{margin:0 0 6px}
+.jb label{display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer}
+.jb label input{width:18px;height:18px;min-height:0;accent-color:var(--acc)}
+.jd textarea::placeholder{color:var(--mut);opacity:.7}
 .top{position:relative;display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin:0 0 18px}
 .top h1{margin:0}
 .burger{flex:none;display:grid;align-content:center;gap:5px;width:46px;height:42px;padding:0 10px;border:2px solid var(--ink);background:none;cursor:pointer}
@@ -128,6 +133,7 @@ input::placeholder{color:var(--mut);opacity:.55}
 .login .chk input{width:18px;height:18px;min-height:0;accent-color:var(--acc)}
 .login .add{margin:0;width:100%;padding:14px}
 .login .add:disabled{opacity:.6;cursor:wait}
+.jb .add:disabled{opacity:.45;cursor:default}
 .err{margin:0;color:#e0876a;font-size:13px;min-height:1em}
 .login details{font-size:13px;color:var(--mut)}
 .login summary{cursor:pointer;color:var(--ink)}
@@ -150,7 +156,7 @@ input::placeholder{color:var(--mut);opacity:.55}
 .jb{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px}
 .jb .add{margin:0;width:auto}
 .jst{font-size:12px;color:var(--mut)}
-@media(max-width:480px){.add{margin:6px 0;width:100%}.bar{padding-bottom:0}}
+@media(max-width:480px){.add{margin:6px 0;width:100%}.two{width:100%}.two .add{margin:6px 0}.jb .add{width:auto;margin:0}.bar{padding-bottom:0}}
 </style>
 </head>
 <body>
@@ -169,14 +175,14 @@ input::placeholder{color:var(--mut);opacity:.55}
     <button class="tab" type="button" role="tab" id="t-boss" data-tab="boss">Bossi tellimused</button>
     <button class="tab" type="button" role="tab" id="t-inv" data-tab="inv">Inventuur</button>
     <button class="add" type="button" id="add"></button>
-    <button class="add" type="button" id="cinv" hidden>Kopeeri</button>
+    <span class="two" id="invb" hidden><button class="add" type="button" id="iimp" title="Kleebi nimekiri inventuuri">Impordi</button><button class="add" type="button" id="cinv" title="Kopeeri inventuur tekstina">Ekspordi</button></span>
   </div>
   <div class="sumbar" id="sumbar"><span>Müüdud arvutite kasum kokku</span><b id="profit"></b></div>
   <div class="grid" id="g-pc" role="tabpanel" aria-labelledby="t-pc"></div>
   <div class="grid" id="g-sold" role="tabpanel" aria-labelledby="t-sold"></div>
   <div class="grid" id="g-boss" role="tabpanel" aria-labelledby="t-boss"></div>
   <div class="grid" id="g-inv" role="tabpanel" aria-labelledby="t-inv"></div>
-  <p class="note"><span id="note">Andmed salvestuvad automaatselt selles arvutis (selle brauseri mällu). Nime muutmiseks klõpsa kasti pealkirjal.</span><button class="lnk" id="exp" type="button">Ekspordi</button><button class="lnk" id="imp" type="button">Impordi</button><button class="lnk" id="out" type="button" hidden>Logi välja</button></p>
+  <p class="note"><span id="note">Andmed salvestuvad automaatselt selles arvutis (selle brauseri mällu). Nime muutmiseks klõpsa kasti pealkirjal.</span><button class="lnk" id="exp" type="button">Ekspordi kõik</button><button class="lnk" id="imp" type="button">Impordi kõik</button><button class="lnk" id="out" type="button" hidden>Logi välja</button></p>
 </div>
 <div class="login" id="login" hidden>
   <form id="lf" autocomplete="on">
@@ -201,6 +207,11 @@ input::placeholder{color:var(--mut);opacity:.55}
   <textarea id="jx" spellcheck="false" autocomplete="off" aria-label="Spetsifikatsioonid JSON-ina"></textarea>
   <div class="jb"><button class="add" type="button" id="jc">Kopeeri</button><button class="add" type="button" id="jdl">Lae alla</button><span class="jst" id="jst" role="status"></span></div>
 </dialog>
+<dialog class="jd" id="id" aria-labelledby="ih">
+  <div class="jhd"><h2 id="ih">Impordi inventuuri</h2><button class="x" type="button" id="iclose" aria-label="Sulge">×</button></div>
+  <textarea id="ix" spellcheck="false" autocomplete="off" aria-label="Nimekiri" placeholder="Kleebi siia nimekiri, iga asi eraldi real:&#10;&#10;RTX 3060 - 220 €&#10;Kingston 1TB NVMe - 64,50 €"></textarea>
+  <div class="jb"><button class="add" type="button" id="ib">Lisa</button><label id="idw" hidden><input type="checkbox" id="idup">Lisa ka juba olemasolevad</label><span class="jst" id="ist" role="status"></span></div>
+</dialog>
 <script>
 {
 const KEY = 'pc-jupid';
@@ -219,9 +230,9 @@ const normOrders = a => (Array.isArray(a) ? a : []).map(o => ({id: o.id || newId
 const CATS = [...PARTS, ['muu', 'Muu']];
 const MODELS = [
   ['cpu', /\bi[3579]\b|\bi[3579][\s-]*\d{3,5}[a-z]{0,2}\b|\bcore\s*(?:ultra|2)\b|\bultra\s*[3579]\s*\d{3}|ryzen|threadripper|athlon|celeron|pentium|\bxeon|\bepyc|protsessor|processor|\bcpu\b|\bfx-?\d{4}\b|\br[3579]\s*-?\d{4}[a-z0-9]{0,3}\b|\b\d[1-9]\d\dx(?:3d)?\b|\b\d{4}g[et]?\b|\b1[0-5][1-9]00(?:[kft]|kf|ks)?\b|\b[2-9]\d{3}k[fs]?\b/],
-  ['gpu', /\b(?:rtx|gtx|gts|geforce|radeon|quadro)|\brx\s*-?(?:[45]\d0|[5-9]\d{3}|vega)|\bgt\s*-?\d{3,4}\b|\barc\s*[ab]\d{3}|\bvega\s*(?:56|64)|\b\d{4}\s*(?:ti|xt|xtx|gre|super)\b|\br[579]\s*-?[23]\d0x?\b/],
+  ['gpu', /\b(?:rtx|gtx|gts|geforce|radeon|quadro)|\brx\s*-?(?:[45]\d0|[5-9]\d{3}|vega)|\bgt\s*-?\d{3,4}\b|\barc\s*[ab]\d{3}|\bvega\s*(?:56|64)|\b\d{4}\s*(?:ti|xt|xtx|gre|super)\b|\br[579]\s*-?[23]\d0x?\b|\b(?:10[5-8]0|16[56]0|20[6-8]0|30[5-9]0|40[6-9]0|50[5-9]0)\b/],
   ['mobo', /\b(?:h61|b75|[hz]77|h81|b85|[hz]87|[hz]97|x[79]9|h110|b150|[hz]170|b250|[hz]270|h310|b36[05]|[hz]370|z390|h410|b460|h470|z490|h510|b560|h570|z590|h610|b660|h670|z690|b760|h770|z790|h810|b860|z890|x299|a320|b350|x370|b450|x470|[ab]5[25]0|x570|a620|b650|x670|b8[45]0|x870|x399|trx[45]0|wrx[89]0)[a-z]{0,2}\b/],
-  ['cooler', /\bnh-?[a-z]?\d|\bhyper\s*(?:212|h|t)|(?:dark|pure|shadow) rock|(?:pure|silent) loop|freezer|\ba[kg]\s?[2-6]\d0\b|gammaxx|assassin|peerless|phantom spirit|frost (?:spirit|commander|tower)|masterliquid|masterair|kraken|corsair\s+(?:hydro\s+|icue\s+)?h\d{2,3}|\bh1(?:00|05|15|50|55)i\b|mugen|\bfuma|\bl[est]\d{3}\b|wraith|\bu1[24][sa]\b|\bd15\b|\bl9[ia]\b|\bse-2\d\d|galahad|\bfera\b|fortis|spartan|grandis/]
+  ['cooler', /\bnh-?[a-z]?\d|\bhyper\s*(?:212|h|t)|(?:dark|pure|shadow) rock|(?:pure|silent) loop|freezer|\ba[kg]\s?[2-6]\d0\b|gammaxx|assas+in|thermalright|peerless|phantom spirit|frost (?:spirit|commander|tower)|masterliquid|masterair|kraken|corsair\s+(?:hydro\s+|icue\s+)?h\d{2,3}|\bh1(?:00|05|15|50|55)i\b|mugen|\bfuma|\bl[est]\d{3}\b|wraith|\bu1[24][sa]\b|\bd15\b|\bl9[ia]\b|\bse-2\d\d|galahad|\bfera\b|fortis|spartan|grandis/]
 ];
 function detect(s) {
   const t = String(s ?? '').toLowerCase().replace(/cooler\s*master/g, 'coolermaster')
@@ -239,16 +250,31 @@ function detect(s) {
   if (is(/f[äa]nn|\bfans?\b|ventil|\bnf-?[a-z]\d|\barctic\s*(?:[pfs]\d|bionix)|\bp1[24]\b|sickleflow|(?:light|silent|pure|shadow) wings|\b(?:ll|ql|sp|ml|af|rs|rx|rf|fc|cf|fk|tf|sl|al)1[24]0\b|uni\s*fan|\baer\b|\bkaze\b/)) return 'fans';
   if (is(/\bssd\b|\bhdd\b|nvme|\bm\.2|k[õo]vaketas|\d\s*tb\b|\bsn\d{3}|\b[89]\d0\s*(?:evo|pro|qvo|plus)|\b[mb]x\d00\b|\bnv[123]\b|\bkc\d{3,4}|\ba400\b|barracuda|firecuda|ironwolf|\bwd\b|\b[eq]vo\b/)) return 'ssd';
   if (is(/\bddr|\bram\b|m[äa]lu(?!kaar|pulk)|\bmemory\b|dimm|\d\s*x\s*(?:2|4|8|16|24|32|48)\s*g|vengeance|ripjaws|trident|ballistix|\bfury\b|hyperx|\bcl\d\d\b|flare x|\baegis\b|t-?force|\bviper\b|\bxpg\b|dominator|\d{4}\s*m(?:hz|t)|\b(?:4|8|16|24|32|48|64|96)\s*gb\b/)) return 'ram';
-  if (is(/\d{3,4}\s*w(?:att)?\b|\b80\s*(?:\+|plus)|\b(?:rm|cx|tx|ax|sf|vs|cv)\s?\d{3,4}|\bhx\s?(?:[6-9]\d0|1\d00)|(?:straight|pure|system|dark) power|focus [gps][xmp]|\bmwe\b|toughpower|supernova|seasonic|leadex|\bp[klqf]\d{3}|\ba\d{3}(?:bn|gl|gf)|\b(?:gold|bronze|platinum)\b/)) return 'psu';
+  if (is(/\d{3,4}\s*w(?:att)?\b|\b80\s*(?:\+|plus)|\b(?:rm|cx|tx|ax|sf|vs|cv)\s?\d{3,4}|\bhx\s?(?:[6-9]\d0|1\d00)|(?:straight|pure|system|dark) power|focus [gps][xmp]|\bmwe\b|toughpower|supernova|seasonic|leadex|\bp[klqf]\d{3}|\bp\d50[a-z]{1,2}\b|\ba\d{3}(?:bn|gl|gf)|\b(?:gold|bronze|platinum)\b/)) return 'psu';
   if (is(/\b(?:120|128|240|250|256|480|500|512|960|1000)\s*gb\b/)) return 'ssd';
   if (is(/nzxt|meshify|fractal|\bdefine\b|pop air|\bnorth\b|torrent|lancool|\bo11|lian li|(?:pure|silent|dark) base|masterbox|masterframe|silencio|\b[2-7]\d{3}[dx]\b|matrexx|\bcc560|\bch\d{3}|montech|phanteks|eclipse|\bp[3-6]00a|kolink|aerocool|zalman|carbide|\bkrux|modecom|signum|gamemax|jonsbo|cougar|antec|\bhyte|\btower\b/)) return 'case';
-  if (is(/(?:^|\D)(?:80|92|120|140|200)\s*mm\b/)) return 'fans';
+  if (is(/(?:^|\D)(?:80|92|120|140|200)\s*mm\b|\d\s*x?\s*a?rgb\b/)) return 'fans';
   return 'muu';
 }
 
 /* andmed: failina avatud -> brauseri mälu; veebilehena (http/https) -> Firebase */
 const WEB = /^https?:$/.test(location.protocol);
+/* ühekordne: PC-desse juba kirjutatud jupid inventuuri ja PC-ga seotuks (sama nime ja hinnaga vaba jupp võetakse, mitte ei dubleerita) */
+let adopted = 0;
+const key = s => String(s).toLowerCase().replace(/[^a-z0-9õäöü]/g, '');
+function adopt(x) {
+  const used = new Set([...x.pcs, ...x.sold].flatMap(p => Object.values(p.inv)));
+  for (const p of x.pcs) for (const [k] of PARTS) {
+    const item = String(p.parts[k] ?? '').trim(), price = String(p.prices[k] ?? '').trim();
+    if (!item || p.inv[k] || p.hidden.includes(k)) continue;
+    let o = x.inv.find(i => !i.sold && !used.has(i.id) && (i.cat || detect(i.item)) === k && key(i.item) === key(item) && (!i.price.trim() || !price || num(i.price) === num(price)));
+    if (!o) { o = {id: newId(), item, price, cat: detect(item) === k ? '' : k, sold: ''}; x.inv.push(o); }
+    if (!o.price.trim()) o.price = price;
+    p.inv[k] = o.id; p.parts[k] = o.item; p.prices[k] = o.price; used.add(o.id); adopted++;
+  }
+}
 function norm(d) {
+  adopted = 0;
   let x = null;
   if (d && Array.isArray(d.pcs)) x = d;
   else if (d && (d.parts || d.orders)) x = {pcs: [{id: newId(), name: 'PC1', parts: d.parts || {}, prices: d.prices || {}}], lists: [{id: newId(), name: 'Tellimus 1', orders: d.orders || []}], nPc: 2, nList: 2};
@@ -260,6 +286,7 @@ function norm(d) {
   x.inv = (Array.isArray(x.inv) ? x.inv : []).map(o => ({...normOrders([o])[0], cat: CATS.some(c => c[0] === o.cat) ? o.cat : '', sold: String(o.sold || '')}));
   const ids = new Set(x.inv.map(o => o.id));
   for (const p of [...x.pcs, ...x.sold]) for (const k in p.inv) { if (!ids.delete(p.inv[k])) delete p.inv[k]; }
+  if (!x.adopted) { adopt(x); x.adopted = true; }
   x.opts = {menu: !x.opts || x.opts.menu !== false, boss: !x.opts || x.opts.boss !== false};
   x.tab = ['pc', 'sold', 'boss', 'inv'].includes(x.tab) ? x.tab : 'pc';
   return x;
@@ -322,7 +349,7 @@ function render() {
   const tab = data.tab;
   for (const t of ['pc', 'sold', 'boss', 'inv']) { $('g-' + t).hidden = tab !== t; $('t-' + t).setAttribute('aria-selected', tab === t); }
   $('add').hidden = tab === 'sold' || tab === 'inv';
-  $('cinv').hidden = tab !== 'inv';
+  $('invb').hidden = tab !== 'inv';
   $('add').textContent = tab === 'pc' ? '+ Lisa PC' : '+ Lisa tellimus';
   $('sumbar').hidden = tab !== 'sold';
   showProfit();
@@ -467,7 +494,39 @@ for (const g of grids) {
 /* tekstina kopeerimine: PC jupid ilma hindadeta, inventuur koos hindadega */
 const partsText = p => PARTS.filter(([k]) => !p.hidden.includes(k) && String(p.parts[k] ?? '').trim()).map(([k, label]) => `${label}: ${String(p.parts[k]).trim()}`).join('\n');
 const priceText = v => { const s = String(v).replace(/€/g, '').trim(); return /\d$/.test(s) ? s + ' €' : s; };
-const invText = () => invLive().flatMap(g => g[1]).map(o => [o.item.trim(), priceText(o.price)].filter(Boolean).join(' - ')).filter(Boolean).join('\n');
+const invText = () => invLive().map(([label, a]) => `${label}:\n` + a.map(o => [o.item.trim(), priceText(o.price)].filter(Boolean).join(' - ')).filter(Boolean).join('\n')).join('\n\n');
+/* import: rida = asi + hind ("asi - 220 €", "asi 220€", tabelist kopeeritud veerud); „CPU:” real määrab järgmiste kategooria, „CPU: i5” ainult selle rea oma */
+const NUM = '(\\d{1,3}(?:\\s\\d{3})+(?:[.,]\\d{1,2})?|\\d+(?:[.,]\\d{1,2})?)', CUR = '\\s*(?:€|eur\\w*|e)';
+const PRICED = [
+  new RegExp(`^(.+?)(?:\\s+[-–—=|]+\\s*|\\s*[-–—=|]+\\s+|\\s*:\\s+)${NUM}(?:${CUR})?$`, 'i'),
+  /^(.+)\s+[-–—]\s+([^€]*\d)\s*€$/,
+  new RegExp(`^(.*\\S)\\s+(\\d+(?:[.,]\\d{1,2})?)${CUR}$`, 'i'),
+  new RegExp(`^(.*\\S)\\s+€\\s*${NUM}$`, 'i'),
+  new RegExp(`^(.+?)[-–—:](\\d+(?:[.,]\\d{1,2})?)${CUR}$`, 'i')
+];
+function parseList(text) {
+  const out = []; let group = '', seen = false;
+  for (const raw of String(text).split(/\r?\n/)) {
+    let s = raw.replace(/\u00a0/g, ' ').trim().replace(/^(?:[-–—•*·]|\d{1,2}[.)])\s+/, ''), cat = group, item = '', price = '';
+    if (!s) { if (seen) group = ''; continue; }
+    const h = CATS.find(c => s.toLowerCase().startsWith(c[1].toLowerCase() + ':'));
+    if (h) { s = s.slice(h[1].length + 1).trim(); if (!s) { group = h[0]; seen = false; continue; } cat = h[0]; }
+    const cells = s.split(/\t|;/).map(c => c.trim()).filter(Boolean);
+    if (cells.length > 1) {
+      const i = cells.findLastIndex(c => new RegExp(`^(?:€\\s*)?${NUM}(?:${CUR})?$`, 'i').test(c));
+      if (i > 0) price = cells.splice(i, 1)[0];
+      item = cells.join(' ');
+      if (!price && /^(?:asi|nimi|nimetus|toode|jupp)\b.*\bhind$/i.test(item)) continue;
+    } else {
+      const m = PRICED.map(re => s.match(re)).find(Boolean);
+      item = m ? m[1] : s; price = m ? m[2] : '';
+    }
+    item = item.replace(/[\s,:=|–—-]+$/, '').trim(); price = price.replace(/€|eur\w*|e$/gi, '').trim();
+    seen = true;
+    if (item) out.push({item, price, cat: cat && detect(item) !== cat ? cat : ''});
+  }
+  return out;
+}
 async function copyText(text, btn) {
   const label = btn.dataset.label || (btn.dataset.label = btn.textContent);
   const say = m => { btn.textContent = m; clearTimeout(btn.sayTimer); btn.sayTimer = setTimeout(() => { btn.textContent = label; }, 1500); };
@@ -501,6 +560,30 @@ function regroup(force, toNew) {
   el.scrollIntoView({block: 'nearest'});
 }
 $('cinv').addEventListener('click', e => copyText(invText(), e.currentTarget));
+const idlg = $('id');
+function importPlan() {
+  const left = data.inv.filter(o => !soldIn(o)).map(o => key(o.item) + '|' + num(o.price)), fresh = [], dup = [];
+  for (const o of parseList($('ix').value)) { const i = left.indexOf(key(o.item) + '|' + num(o.price)); if (i < 0) fresh.push(o); else { left.splice(i, 1); dup.push(o); } }
+  return {fresh, dup, add: $('idup').checked ? [...fresh, ...dup] : fresh};
+}
+function importShow() {
+  const json = $('ix').value.trim().startsWith('{'), {fresh, dup, add} = json ? {fresh: [], dup: [], add: []} : importPlan(), none = add.filter(o => !o.price).length;
+  $('idw').hidden = !dup.length; $('ib').disabled = !add.length;
+  $('ist').textContent = json ? 'See on kõigi andmete koopia. Kasuta lehe all „Impordi kõik”.' : !fresh.length && !dup.length ? '' : `Lisandub: ${add.length}` + (none ? `, neist hinnata ${none}` : '') + (dup.length && !$('idup').checked ? `. Juba olemas: ${dup.length}` : '') + '.';
+}
+function importOpen(text) { $('ix').value = text; $('idup').checked = false; importShow(); idlg.showModal(); $('ix').focus(); }
+$('iimp').addEventListener('click', () => importOpen(''));
+$('ix').addEventListener('input', importShow); $('idup').addEventListener('change', importShow);
+$('ib').addEventListener('click', () => {
+  for (const o of importPlan().add) data.inv.push({id: newId(), ...o, sold: ''});
+  idlg.close(); save(); render();
+});
+$('iclose').addEventListener('click', () => idlg.close());
+idlg.addEventListener('click', e => { if (e.target === idlg) idlg.close(); });
+gi.addEventListener('paste', e => {
+  const s = e.clipboardData ? e.clipboardData.getData('text') : '';
+  if (e.target.classList.contains('it') && /\n|\t/.test(s.trim())) { e.preventDefault(); importOpen(s); }
+});
 gi.addEventListener('input', e => {
   const t = e.target, row = t.closest('.ord'); if (!row || t.classList.contains('ct')) return;
   let o = getInv(row.dataset.id);
@@ -646,11 +729,11 @@ for (const g of grids) {
 /* eksport / import (andmete viimiseks failist veebi või vastupidi) */
 $('exp').addEventListener('click', async () => {
   const json = JSON.stringify(data);
-  try { await navigator.clipboard.writeText(json); setNote('Andmed kopeeritud. Ava teine versioon ja vajuta seal „Impordi”.'); }
+  try { await navigator.clipboard.writeText(json); setNote('Andmed kopeeritud. Ava teine versioon ja vajuta seal „Impordi kõik”.'); }
   catch (e) { prompt('Kopeeri need andmed (Ctrl+C):', json); }
 });
 $('imp').addEventListener('click', () => {
-  const s = prompt('Kleebi siia „Ekspordi” abil kopeeritud andmed:'); if (!s) return;
+  const s = prompt('Kleebi siia „Ekspordi kõik” abil kopeeritud andmed:'); if (!s) return;
   let d; try { d = JSON.parse(s); } catch (e) { alert('Need andmed ei sobi.'); return; }
   if (!d || typeof d !== 'object') { alert('Need andmed ei sobi.'); return; }
   if (!confirm('Import asendab praegused andmed. Jätkan?')) return;
@@ -770,6 +853,7 @@ function onUser(u) {
     let d = null; try { d = json ? JSON.parse(json) : null; } catch (e) {}
     data = norm(d); render();
     setNote(first ? `Sisse logitud: ${name}. Muudatused salvestuvad automaatselt.` : 'Laadisin teises seadmes tehtud muudatused.');
+    if (adopted) save();
   }, e => setNote('Andmete laadimine ebaõnnestus: ' + errText(e)));
 }
 function setMode(m) {
@@ -812,6 +896,7 @@ if (WEB) {
 }
 
 render();
+if (adopted) saveLocal();
 }
 </script>
 </body>
