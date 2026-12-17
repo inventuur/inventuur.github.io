@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Inventuur</title>
-<meta name="claude:search" content="A text-only tracker for several PC builds, sold PCs and several lists of items someone else ordered for you. Each PC is a small box with CPU, GPU, motherboard, RAM, SSD, power supply, CPU cooler, case and fans, their prices and a total; a sold PC keeps its parts and adds a sale price and profit, summed at the top; each order list has rows that add themselves, prices entered with 24% VAT shown also without VAT, and a total owed without VAT. Add as many of each as needed, rename them, drag boxes to reorder them, switch between tabs. Each unsold PC can show its parts as a spec sheet in JSON, in Estonian or English, to edit, copy or download. Brutalist black page with bone-white boxes and earthy dark green total bars. Opened as a file it keeps data in the browser; served as a website it has its own username and password accounts, and each user's data is stored privately in the cloud, with export and import between the two.">
+<meta name="claude:search" content="A text-only tracker for several PC builds, sold PCs and several lists of items someone else ordered for you. Each PC is a small box with CPU, GPU, motherboard, RAM, SSD, power supply, CPU cooler, case and fans, their prices and a total; a sold PC keeps its parts and adds a sale price and profit, summed at the top; each order list has rows that add themselves, prices entered with 24% VAT shown also without VAT, and a total owed without VAT. Add as many of each as needed, rename them, drag boxes to reorder them, switch between tabs. Each unsold PC can show its parts as a spec sheet in JSON, in Estonian or English, to edit, copy or download, and its parts can be copied as plain text without prices. An inventory tab holds a plain list of items and prices that can be copied as text. Brutalist black page with bone-white boxes and earthy dark green total bars. Opened as a file it keeps data in the browser; served as a website it has its own username and password accounts, and each user's data is stored privately in the cloud, with export and import between the two.">
 <style>
 /* VOICE brutalist, raw, text only, compact
    IDEA a wall of stamped ledger cards: hard boxes, thick rules, no rounding
@@ -75,6 +75,11 @@ input::placeholder{color:var(--mut);opacity:.55}
 .del:hover{color:var(--bg);background:var(--ink)}
 .ord.new:only-child .del{visibility:hidden}
 .rows>:last-child{border-bottom:0}
+#g-inv{grid-template-columns:minmax(0,640px)}
+#g-inv .ord{grid-template-columns:minmax(0,1fr) 7em 28px}
+#g-inv .ord.new .del{visibility:hidden}
+.cp{display:block;width:100%;padding:9px 10px;border:0;border-top:1px solid var(--line);background:none;color:var(--ink);font:700 11px/1 Consolas,"Courier New",monospace;text-transform:uppercase;cursor:pointer}
+.cp:hover{background:var(--ink);color:var(--bg)}
 .total{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px;align-items:baseline;padding:8px 4px 8px 10px;background:var(--acc);border-top:2px solid var(--ink);font-size:12px;font-weight:700;text-transform:uppercase}
 .total.o{grid-template-columns:minmax(0,1fr) auto 28px}
 .total i{font:900 18px/1 "Arial Black","Segoe UI Black",Impact,sans-serif;font-style:normal;white-space:nowrap;font-variant-numeric:tabular-nums;padding-right:6px}
@@ -124,12 +129,15 @@ input::placeholder{color:var(--mut);opacity:.55}
     <button class="tab" type="button" role="tab" id="t-pc" data-tab="pc">PC-d</button>
     <button class="tab" type="button" role="tab" id="t-sold" data-tab="sold">Müüdud</button>
     <button class="tab" type="button" role="tab" id="t-boss" data-tab="boss">Bossi tellimused</button>
+    <button class="tab" type="button" role="tab" id="t-inv" data-tab="inv">Inventuur</button>
     <button class="add" type="button" id="add"></button>
+    <button class="add" type="button" id="cinv" hidden>Kopeeri</button>
   </div>
   <div class="sumbar" id="sumbar"><span>Müüdud arvutite kasum kokku</span><b id="profit"></b></div>
   <div class="grid" id="g-pc" role="tabpanel" aria-labelledby="t-pc"></div>
   <div class="grid" id="g-sold" role="tabpanel" aria-labelledby="t-sold"></div>
   <div class="grid" id="g-boss" role="tabpanel" aria-labelledby="t-boss"></div>
+  <div class="grid" id="g-inv" role="tabpanel" aria-labelledby="t-inv"></div>
   <p class="note"><span id="note">Andmed salvestuvad automaatselt selles arvutis (selle brauseri mällu). Nime muutmiseks klõpsa kasti pealkirjal.</span><button class="lnk" id="exp" type="button">Ekspordi</button><button class="lnk" id="imp" type="button">Impordi</button><button class="lnk" id="out" type="button" hidden>Logi välja</button></p>
 </div>
 <div class="login" id="login" hidden>
@@ -169,7 +177,7 @@ const normPc = p => ({id: p.id || newId(), name: String(p.name ?? ''), parts: p.
 const newList = n => ({id: newId(), name: 'Tellimus ' + n, orders: []});
 const normOrders = a => (Array.isArray(a) ? a : []).map(o => ({id: o.id || newId(), item: String(o.item ?? ''), price: o.price == null ? '' : String(o.price)}));
 
-/* andmed: failina avatud -> brauseri mälu; veebilehena (http/https) -> GitHubi privaatne repo */
+/* andmed: failina avatud -> brauseri mälu; veebilehena (http/https) -> Firebase */
 const WEB = /^https?:$/.test(location.protocol);
 function norm(d) {
   let x = null;
@@ -180,7 +188,8 @@ function norm(d) {
   x.lists = (x.lists || []).map(l => ({id: l.id || newId(), name: String(l.name ?? ''), orders: normOrders(l.orders), closed: !!l.closed, done: !!l.done}));
   x.sold = (x.sold || []).map(normPc);
   x.nPc = x.nPc || x.pcs.length + 1; x.nList = x.nList || x.lists.length + 1;
-  x.tab = ['pc', 'sold', 'boss'].includes(x.tab) ? x.tab : 'pc';
+  x.inv = normOrders(x.inv);
+  x.tab = ['pc', 'sold', 'boss', 'inv'].includes(x.tab) ? x.tab : 'pc';
   return x;
 }
 let data = null, canSave = true, user = null;
@@ -208,6 +217,7 @@ const pcBox = (p, sold) => {
   return `<div class="box" data-pc="${esc(p.id)}">${head(p.name, 'PC nimi', sold ? 'Tagasi' : 'Müüdud', sold ? '' : '<button class="jsn" type="button" title="Spetsifikatsioonid JSON-ina: kopeeri või lae alla">JSON</button>')}<div class="rows">${shown.map(([k, label]) =>
   `<div class="part" data-part="${k}"><span>${label}</span><input data-k="${k}" value="${esc(p.parts[k] || '')}" placeholder="mudel" aria-label="${label}" autocomplete="off"><input class="pr" data-h="${k}" value="${esc(p.prices[k] || '')}" placeholder="€" aria-label="${label} hind" autocomplete="off" inputmode="decimal"><button class="rm" type="button" aria-label="Eemalda rida ${label}" title="Eemalda rida">×</button></div>`).join('')}</div>
   ${gone.length ? `<div class="readd">${gone.map(([k, label]) => `<button class="ra" type="button" data-ra="${k}">+ ${label}</button>`).join('')}</div>` : ''}
+  ${sold ? '' : '<button class="cp" type="button" title="Kopeeri juppide nimetused ja kirjeldused, ilma hindadeta">Kopeeri jupid</button>'}
   <div class="total cost"><span>Kokku</span><i>${eur(pcTotal(p))}</i><span></span></div>
   <div class="part sale"><span>Müügihind</span><span></span><input class="pr" data-s="1" value="${esc(p.sale)}" placeholder="€" aria-label="Müügihind" autocomplete="off" inputmode="decimal"><span></span></div>
   <div class="total kp"><span>Kasum</span><i>${String(p.sale).trim() ? eur(profit(p)) : '–'}</i><span></span></div></div>`;
@@ -215,16 +225,19 @@ const pcBox = (p, sold) => {
 const ordRow = o => `<div class="ord${o ? '' : ' new'}" data-id="${o ? esc(o.id) : ''}"><input class="it" value="${o ? esc(o.item) : ''}" placeholder="Mis tellis" aria-label="Mis tellis" autocomplete="off"><input class="pr op" value="${o ? esc(o.price) : ''}" placeholder="€" aria-label="Hind käibemaksuga" autocomplete="off" inputmode="decimal"><span class="net">${o && o.price.trim() ? eur2(net(o.price)) : ''}</span><button class="del" type="button" aria-label="Kustuta rida" title="Kustuta rida">×</button></div>`;
 const listBox = l => `<div class="box${l.done ? ' done' : ''}" data-list="${esc(l.id)}">${head(l.name, 'Tellimuse nimi', l.done ? '✓ Kohal' : 'Kohal')}<div class="ohd"><span>Mis</span><span>KM-ga</span><span>KM-ta</span><span></span></div><div class="rows">${l.orders.map(ordRow).join('')}${l.closed && l.orders.length ? '' : ordRow(null)}</div>
   <div class="total o"><span>Kokku KM-ta</span><i>${eur2(listTotal(l))}</i><span></span></div></div>`;
+const invRow = o => `<div class="ord${o ? '' : ' new'}" data-id="${o ? esc(o.id) : ''}"><input class="it" value="${o ? esc(o.item) : ''}" placeholder="Asi" aria-label="Asi" autocomplete="off"><input class="pr" value="${o ? esc(o.price) : ''}" placeholder="Hind €" aria-label="Hind" autocomplete="off" inputmode="decimal"><button class="del" type="button" aria-label="Kustuta rida" title="Kustuta rida">×</button></div>`;
 
 function render() {
   $('g-pc').innerHTML = data.pcs.length ? data.pcs.map(p => pcBox(p, false)).join('') : '<p class="empty">PC-sid pole. Vajuta „+ Lisa PC”.</p>';
   $('g-sold').innerHTML = data.sold.length ? data.sold.map(p => pcBox(p, true)).join('') : '<p class="empty">Müüdud arvuteid pole. Vajuta PC kastil „Müüdud”.</p>';
   $('g-boss').innerHTML = data.lists.length ? [...data.lists.filter(l => !l.done), ...data.lists.filter(l => l.done)].map(listBox).join('') :'<p class="empty">Tellimusi pole. Vajuta „+ Lisa tellimus”.</p>';
+  $('g-inv').innerHTML = `<div class="box"><div class="rows">${data.inv.map(invRow).join('')}${invRow(null)}</div></div>`;
   const tab = data.tab;
-  for (const t of ['pc', 'sold', 'boss']) { $('g-' + t).hidden = tab !== t; $('t-' + t).setAttribute('aria-selected', tab === t); }
-  $('add').hidden = tab === 'sold';
+  for (const t of ['pc', 'sold', 'boss', 'inv']) { $('g-' + t).hidden = tab !== t; $('t-' + t).setAttribute('aria-selected', tab === t); }
+  $('add').hidden = tab === 'sold' || tab === 'inv';
+  $('cinv').hidden = tab !== 'inv';
   $('add').textContent = tab === 'pc' ? '+ Lisa PC' : '+ Lisa tellimus';
-  $('sumbar').hidden = tab === 'boss';
+  $('sumbar').hidden = tab === 'boss' || tab === 'inv';
   showProfit();
 }
 const setTotal = (box, n) => { box.querySelector('.total i').textContent = box.dataset.list ? eur2(n) : eur(n); };
@@ -322,6 +335,8 @@ for (const g of grids) {
       const inp = document.querySelector(`[data-pc="${p.id}"] [data-k="${k}"]`); if (inp) inp.focus();
       return;
     }
+    const cp = e.target.closest('.cp');
+    if (cp) { const p = getPc(box.dataset.pc); if (p) copyText(partsText(p), cp); return; }
     if (e.target.closest('.jsn')) { const p = getPc(box.dataset.pc); if (p) openJson(p); return; }
     const mv = e.target.closest('.mv');
     if (mv) {
@@ -354,6 +369,55 @@ for (const g of grids) {
     }
   });
 }
+
+/* tekstina kopeerimine: PC jupid ilma hindadeta, inventuur koos hindadega */
+const partsText = p => PARTS.filter(([k]) => !p.hidden.includes(k) && String(p.parts[k] ?? '').trim()).map(([k, label]) => `${label}: ${String(p.parts[k]).trim()}`).join('\n');
+const priceText = v => { const s = String(v).replace(/€/g, '').trim(); return /\d$/.test(s) ? s + ' €' : s; };
+const invText = () => data.inv.map(o => [o.item.trim(), priceText(o.price)].filter(Boolean).join(' - ')).filter(Boolean).join('\n');
+async function copyText(text, btn) {
+  const label = btn.dataset.label || (btn.dataset.label = btn.textContent);
+  const say = m => { btn.textContent = m; clearTimeout(btn.sayTimer); btn.sayTimer = setTimeout(() => { btn.textContent = label; }, 1500); };
+  if (!text) { say('Pole midagi kopeerida'); return; }
+  try { await navigator.clipboard.writeText(text); }
+  catch (e) {
+    const ta = document.createElement('textarea'); ta.value = text; ta.style.cssText = 'position:fixed;top:0;opacity:0';
+    document.body.appendChild(ta); ta.select();
+    const ok = document.execCommand('copy'); ta.remove();
+    if (!ok) { prompt('Kopeeri (Ctrl+C):', text); return; }
+  }
+  say('Kopeeritud');
+}
+
+/* inventuur: asi ja hind, uus rida tekib ise */
+const gi = $('g-inv');
+$('cinv').addEventListener('click', e => copyText(invText(), e.currentTarget));
+gi.addEventListener('input', e => {
+  const t = e.target, row = t.closest('.ord'); if (!row) return;
+  let o = data.inv.find(x => x.id === row.dataset.id);
+  if (!o) {
+    o = {id: newId(), item: '', price: ''}; data.inv.push(o);
+    row.dataset.id = o.id; row.classList.remove('new');
+    row.parentElement.insertAdjacentHTML('beforeend', invRow(null));
+  }
+  o[t.classList.contains('it') ? 'item' : 'price'] = t.value; save();
+});
+gi.addEventListener('keydown', e => {
+  if (e.key !== 'Enter' || e.target.tagName !== 'INPUT') return;
+  e.preventDefault();
+  const ins = [...gi.querySelectorAll('input')], next = ins[ins.indexOf(e.target) + 1]; if (next) next.focus();
+});
+gi.addEventListener('focusout', () => setTimeout(() => {
+  for (const row of gi.querySelectorAll('.ord:not(.new)')) {
+    if (row.contains(document.activeElement)) continue;
+    const o = data.inv.find(x => x.id === row.dataset.id);
+    if (o && !o.item.trim() && !o.price.trim()) { data.inv = data.inv.filter(x => x !== o); row.remove(); save(); }
+  }
+}, 0));
+gi.addEventListener('click', e => {
+  const d = e.target.closest('.del'); if (!d) return;
+  const row = d.closest('.ord');
+  data.inv = data.inv.filter(o => o.id !== row.dataset.id); row.remove(); save();
+});
 
 /* kastide liigutamine: lohista haardest või nooleklahvid haardel */
 const idOf = box => box.dataset.list || box.dataset.pc;
