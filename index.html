@@ -229,7 +229,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 const eur = n => new Intl.NumberFormat('et-EE', {style:'currency', currency:'EUR', minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2}).format(n);
 const num = v => { const n = parseFloat(String(v ?? '').replace(/[\s€]/g, '').replace(',', '.')); return isFinite(n) ? n : 0; };
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-const newPc = n => ({id: newId(), name: 'PC' + n, parts: {}, prices: {}, sale: '', hidden: [], inv: {}});
+const newPc = n => ({id: newId(), name: 'PC' + n, parts: {}, prices: {}, sale: '', hidden: ['fans'], inv: {}});
 const normPc = p => ({id: p.id || newId(), name: String(p.name ?? ''), parts: p.parts || {}, prices: p.prices || {}, sale: p.sale == null ? '' : String(p.sale), hidden: Array.isArray(p.hidden) ? p.hidden : [], inv: p.inv && typeof p.inv === 'object' ? p.inv : {}});
 const newList = n => ({id: newId(), name: 'Tellimus ' + n, orders: []});
 const normOrders = a => (Array.isArray(a) ? a : []).map(o => ({id: o.id || newId(), item: String(o.item ?? ''), price: o.price == null ? '' : String(o.price)}));
@@ -304,6 +304,8 @@ function norm(d) {
   for (const p of [...x.pcs, ...x.sold]) for (const k in p.inv) { const n = left.get(p.inv[k]); if (n) left.set(p.inv[k], n - 1); else delete p.inv[k]; }
   for (const p of x.sold) splitUnits(p, x.inv);
   if (!x.adopted) { adopt(x); x.adopted = true; }
+  /* ühekordne: tühi fännide rida muutub „+ Fännid” nupuks, nagu uutel PC-del */
+  if (!x.fansOpt) { for (const p of [...x.pcs, ...x.sold]) if (!p.hidden.includes('fans') && !p.inv.fans && !String(p.parts.fans ?? '').trim() && !String(p.prices.fans ?? '').trim()) p.hidden.push('fans'); x.fansOpt = true; }
   x.opts = {menu: !x.opts || x.opts.menu !== false, boss: !x.opts || x.opts.boss !== false};
   x.tab = ['pc', 'sold', 'boss', 'inv'].includes(x.tab) ? x.tab : 'pc';
   return x;
@@ -693,16 +695,18 @@ function syncUses(o, skip) {
 
 /* PC jupi väljal rippmenüü inventuurist: vabad jupid valitavad, teises PC-s olevad hallid */
 const dd = document.createElement('div'); dd.className = 'dd'; dd.id = 'dd'; dd.setAttribute('role', 'listbox');
-let ddIn = null, ddAt = -1;
-function ddClose() { if (!ddIn) return; ddIn.removeAttribute('aria-controls'); ddIn.removeAttribute('aria-activedescendant'); ddIn = null; ddAt = -1; dd.remove(); }
-function ddShow(inp, q) {
+let ddIn = null, ddAt = -1, ddOver = false, over = null, openTimer = 0, closeTimer = 0;
+function ddClose() { if (!ddIn) return; ddIn.removeAttribute('aria-controls'); ddIn.removeAttribute('aria-activedescendant'); ddIn = null; ddAt = -1; ddOver = false; clearTimeout(closeTimer); closeTimer = 0; dd.remove(); }
+function ddShow(inp, q, hover) {
+  clearTimeout(openTimer);
   const pc = getPc(inp.closest('.box').dataset.pc), k = inp.dataset.k;
   const words = q.toLowerCase().split(/\s+/).filter(Boolean);
   const all = !data.opts.menu || !pc ? [] : data.inv.filter(o => o.item.trim() && catOf(o) === k && pc.inv[k] !== o.id && !soldIn(o) && words.every(w => o.item.toLowerCase().includes(w)));
-  ddClose(); if (!all.length) return;
-  const free = all.filter(o => freeQty(o) > 0), used = all.filter(o => freeQty(o) < 1);
+  const free = all.filter(o => freeQty(o) > 0);
+  ddClose(); if (!all.length || (hover && !free.length)) return;
+  const used = all.filter(o => freeQty(o) < 1);
   dd.innerHTML = free.map((o, i) => `<div role="option" id="dd${i}" data-id="${esc(o.id)}"><b>${esc(o.item)}</b><i>${esc([freeQty(o) > 1 ? freeQty(o) + ' tk' : '', priceText(o.price)].filter(Boolean).join(' · '))}</i></div>`).join('') + used.map(o => `<div role="option" aria-disabled="true"><b>${esc(o.item)}</b><i>${esc(pcNames(o))}</i></div>`).join('');
-  ddIn = inp; inp.setAttribute('aria-controls', 'dd'); inp.closest('.part').append(dd); dd.scrollTop = 0; dd.scrollIntoView({block: 'nearest'});
+  ddIn = inp; inp.setAttribute('aria-controls', 'dd'); inp.closest('.part').append(dd); dd.scrollTop = 0; ddOver = over === inp; if (!hover) dd.scrollIntoView({block: 'nearest'});
 }
 function ddKey(e) {
   if (!ddIn || e.target !== ddIn) return false;
@@ -738,6 +742,21 @@ function leavePart(inp, pc) {
   const o = data.inv.find(x => x.item.trim().toLowerCase() === name && catOf(x) === k && freeQty(x) > 0);
   if (o) pick(inp, o);
 }
+/* hiirega: tühja välja kohal avaneb ise; väljalt ja menüüst väljudes kaob, kui midagi pole trükitud */
+const ddTyped = () => ddIn && ddIn.dataset.ch && ddIn.value.trim();
+function ddLeave() { if (ddIn && ddOver && !closeTimer) closeTimer = setTimeout(() => { closeTimer = 0; if (!ddTyped()) ddClose(); }, 150); }
+function ddMouse(e) {
+  if (e.pointerType !== 'mouse') return;
+  const t = e.target, inp = t.dataset && t.dataset.k && t.tagName === 'INPUT' ? t : null;
+  if (inp !== over) {
+    over = inp; clearTimeout(openTimer);
+    if (inp && inp !== ddIn && !inp.value.trim()) openTimer = setTimeout(() => { if (over === inp && inp.isConnected && ddIn !== inp && !drag && !ddTyped()) ddShow(inp, '', true); }, 180);
+  }
+  if (!ddIn) return;
+  if (t === ddIn || dd.contains(t)) { ddOver = true; clearTimeout(closeTimer); closeTimer = 0; } else ddLeave();
+}
+document.addEventListener('pointermove', ddMouse); document.addEventListener('pointerdown', ddMouse);
+document.documentElement.addEventListener('pointerleave', () => { over = null; clearTimeout(openTimer); ddLeave(); });
 dd.addEventListener('mousedown', e => e.preventDefault());
 dd.addEventListener('click', e => { e.stopPropagation(); const d = e.target.closest('[data-id]'); if (d && ddIn) pick(ddIn, getInv(d.dataset.id)); });
 
